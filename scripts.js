@@ -166,6 +166,7 @@ const printBillButton = document.getElementById('printBillButton');
 const holdBillButton = document.getElementById('holdBillButton');
 const saveDraftButton = document.getElementById('saveDraftButton');
 const generateInvoiceButton = document.getElementById('generateInvoiceButton');
+const orderPanel = document.getElementById('orderPanel');
 const cartTable = document.getElementById('cartTable');
 const productGrid = document.getElementById('productGrid');
 const searchInput = document.getElementById('productSearch');
@@ -743,15 +744,6 @@ if (tabButtons) {
 if (paymentButtons) {
   paymentButtons.forEach(button => {
     button.addEventListener('click', () => setPaymentMethod(button));
-  });
-}
-
-if (darkToggleButtons) {
-  darkToggleButtons.forEach(button => {
-    button.addEventListener('click', () => {
-      toggleDarkMode();
-      showToast('Theme toggled');
-    });
   });
 }
 
