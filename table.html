@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>simplepos - Table Billing</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <div>
+            <p class="brand-title">simplepos</p>
+            <p class="brand-subtitle">Restaurant & Hotel POS</p>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <a class="nav-item" href="index.html"><span>Dashboard</span></a>
+          <a class="nav-item" href="pos-billing.html"><span>POS Billing</span></a>
+          <a class="nav-item" href="products.html"><span>Products</span></a>
+          <a class="nav-item" href="sales.html"><span>Sales</span></a>
+          <a class="nav-item" href="settings.html"><span>Settings</span></a>
+        </nav>
+      </aside>
+
+      <div class="main-panel">
+        <header class="topbar card-glass">
+          <div class="topbar-left">
+            <div class="page-label">
+              <span class="dot"></span>
+              <span>Table Billing</span>
+            </div>
+            <h1 id="tableTitle">Table</h1>
+          </div>
+          <div class="topbar-right">
+            <a class="secondary-button outline" href="index.html">Back</a>
+          </div>
+        </header>
+
+        <section class="pos-panel">
+          <div class="product-browser card-glass">
+            <div class="browser-header">
+              <div>
+                <p class="section-label">Search products</p>
+                <h2>Find items instantly</h2>
+              </div>
+            </div>
+
+            <div class="search-bar">
+              <span>🔍</span>
+              <input id="productSearch" type="search" placeholder="Search by name, SKU, barcode..." />
+              <button type="button" data-action="scan">Scan</button>
+            </div>
+
+            <div class="category-tabs">
+              <button class="tab active" data-filter="all">All</button>
+              <button class="tab" data-filter="grocery">Grocery</button>
+              <button class="tab" data-filter="electronics">Electronics</button>
+              <button class="tab" data-filter="fashion">Fashion</button>
+              <button class="tab" data-filter="pharmacy">Pharmacy</button>
+            </div>
+
+            <div class="product-grid" id="productGrid">
+              <!-- Products rendered by scripts.js -->
+            </div>
+          </div>
+
+          <div class="cart-summary card-glass">
+            <div class="cart-header">
+              <div>
+                <p class="section-label">Current cart</p>
+                <h2 id="orderInvoice">Order</h2>
+              </div>
+              <div id="tableIndicator" class="chip neutral">Table</div>
+            </div>
+
+            <div class="cart-table" id="cartTable">
+              <!-- cart rows -->
+            </div>
+
+            <div class="summary-card">
+              <div class="summary-line">
+                <span>Subtotal</span>
+                <span data-summary="subtotal">$0.00</span>
+              </div>
+              <div class="summary-line">
+                <span>Discount</span>
+                <span data-summary="discount">$0.00</span>
+              </div>
+              <div class="summary-line">
+                <span>Tax</span>
+                <span data-summary="tax">$0.00</span>
+              </div>
+              <div class="summary-line total">
+                <span>Grand Total</span>
+                <span data-summary="grandTotal">$0.00</span>
+              </div>
+            </div>
+
+            <div class="payment-section">
+              <p class="section-label">Payment method</p>
+              <div class="payment-options">
+                <button class="pill active">Cash</button>
+                <button class="pill">Card</button>
+                <button class="pill">UPI</button>
+                <button class="pill">Wallet</button>
+                <button class="pill">Split</button>
+              </div>
+            </div>
+
+            <div class="action-grid">
+              <button class="secondary-button outline" id="saveDraftButton">Save Draft</button>
+              <button class="secondary-button outline" id="printBillButton">Print Bill</button>
+              <button class="primary-button" id="generateInvoiceButton">Generate Invoice</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script src="scripts.js"></script>
+    <script>
+      // Read table from query and initialize
+      const params = new URLSearchParams(window.location.search);
+      const table = params.get('table') || 'Table';
+      document.getElementById('tableTitle').textContent = table;
+      document.getElementById('orderInvoice').textContent = `Order • ${table}`;
+      const tableIndicator = document.getElementById('tableIndicator');
+      if (tableIndicator) tableIndicator.textContent = table;
+      // set currentTable so scripts.js saves/loads for this table
+      window.addEventListener('DOMContentLoaded', () => {
+        if (typeof currentTable !== 'undefined') {
+          currentTable = table;
+          loadTableCart(currentTable);
+        } else {
+          // scripts.js may run earlier; set after a short delay
+          setTimeout(() => { currentTable = table; loadTableCart(currentTable); }, 200);
+        }
+      });
+    </script>
+  </body>
+</html>

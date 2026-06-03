@@ -1,0 +1,3 @@
+[
+  { "id": "1", "sku": "FSH-001", "name": "Red T-Shirt", "category": "fashion", "description": "Classic red cotton t-shirt", "price": 19.99, "cost": 8.0, "stock": 25, "minStock": 5, "tax": 12, "barcode": "1234567890001", "unit": "piece", "active": true }
+]

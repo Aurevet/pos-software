@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>simplepos - Settings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <div>
+            <p class="brand-title">simplepos</p>
+            <p class="brand-subtitle">Restaurant & Hotel POS</p>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <a class="nav-item" href="index.html"><span>Dashboard</span></a>
+          <a class="nav-item" href="pos-billing.html"><span>POS Billing</span></a>
+          <a class="nav-item" href="products.html"><span>Products</span></a>
+          <a class="nav-item" href="inventory.html"><span>Inventory</span></a>
+          <a class="nav-item" href="sales.html"><span>Sales</span></a>
+          <a class="nav-item" href="customers.html"><span>Customers</span></a>
+          <a class="nav-item" href="reports.html"><span>Reports</span></a>
+          <a class="nav-item active" href="settings.html"><span>Settings</span></a>
+        </nav>
+
+        <div class="sidebar-footer card-glass">
+          <p class="sidebar-footer-title">System Controls</p>
+          <p class="sidebar-footer-text">Configure billing, users, roles and integrations.</p>
+        </div>
+      </aside>
+
+      <div class="main-panel">
+        <header class="topbar card-glass">
+          <div class="topbar-left">
+            <div class="page-label">
+              <span class="dot"></span>
+              <span>Admin</span>
+            </div>
+            <h1>Settings</h1>
+          </div>
+
+          <div class="topbar-right">
+            <button class="icon-button" id="helpButton">Help</button>
+            <div class="profile-pill">
+              <span>AM</span>
+              <span>Alex Meyer</span>
+            </div>
+          </div>
+        </header>
+
+        <section class="page-intro card-glass">
+          <div>
+            <p class="section-label">Configuration</p>
+            <h2>Business settings and access control</h2>
+            <p class="page-intro-text">Manage company data, invoice settings, RBAC permissions, and integrations.</p>
+          </div>
+          <div class="button-row">
+            <a class="primary-button" href="settings-business.html">Edit Business Info</a>
+            <a class="secondary-button outline" href="audit-logs.html">View Audit Logs</a>
+          </div>
+        </section>
+
+        <section class="data-panel card-glass">
+          <div class="table-header">
+            <div>
+              <p class="section-label">Settings sections</p>
+              <h2>Control panel</h2>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <a class="setting-card" href="settings-business.html">
+              <h3>General</h3>
+              <p>Business information, logo, address and branding.</p>
+            </a>
+            <a class="setting-card" href="settings-billing.html">
+              <h3>Billing</h3>
+              <p>Invoice settings, receipt design, and payment terms.</p>
+            </a>
+            <a class="setting-card" href="settings-roles.html">
+              <h3>User Roles</h3>
+              <p>Manage RBAC permissions, roles and team access.</p>
+            </a>
+            <a class="setting-card" href="settings-integrations.html">
+              <h3>Integrations</h3>
+              <p>Connect payment gateways, WhatsApp, SMS, and Email.</p>
+            </a>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script src="scripts.js"></script>
+  </body>
+</html>

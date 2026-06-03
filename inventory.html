@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>simplepos - Inventory</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <div>
+            <p class="brand-title">simplepos</p>
+            <p class="brand-subtitle">Restaurant & Hotel POS</p>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <a class="nav-item" href="index.html"><span>Dashboard</span></a>
+          <a class="nav-item" href="pos-billing.html"><span>POS Billing</span></a>
+          <a class="nav-item" href="products.html"><span>Products</span></a>
+          <a class="nav-item active" href="inventory.html"><span>Inventory</span></a>
+          <a class="nav-item" href="sales.html"><span>Sales</span></a>
+          <a class="nav-item" href="customers.html"><span>Customers</span></a>
+          <a class="nav-item" href="reports.html"><span>Reports</span></a>
+          <a class="nav-item" href="settings.html"><span>Settings</span></a>
+        </nav>
+
+        <div class="sidebar-footer card-glass">
+          <p class="sidebar-footer-title">Inventory Tools</p>
+          <p class="sidebar-footer-text">Track stock movement and warehouse flow in one place.</p>
+        </div>
+      </aside>
+
+      <div class="main-panel">
+        <header class="topbar card-glass">
+          <div class="topbar-left">
+            <div class="page-label">
+              <span class="dot"></span>
+              <span>Warehouse</span>
+            </div>
+            <h1>Inventory Management</h1>
+          </div>
+
+          <div class="topbar-right">
+            <button class="icon-button" id="helpButton">Help</button>
+            <div class="profile-pill">
+              <span>AM</span>
+              <span>Alex Meyer</span>
+            </div>
+          </div>
+        </header>
+
+        <section class="page-intro card-glass">
+          <div>
+            <p class="section-label">Stock overview</p>
+            <h2>Inventory status at a glance</h2>
+            <p class="page-intro-text">Total stock, low-stock alerts, and warehouse movement dashboards.</p>
+          </div>
+          <div class="button-row">
+            <a class="primary-button" href="products.html">Add Stock</a>
+            <a class="secondary-button outline" href="reports.html">View Reports</a>
+          </div>
+        </section>
+
+        <section class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <p>Total Stock</p>
+            </div>
+            <h2>9,240 units</h2>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <p>Out of Stock</p>
+              <span class="chip danger">3 SKUs</span>
+            </div>
+            <h2>3 items</h2>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <p>Low Stock</p>
+              <span class="chip warning">14 SKUs</span>
+            </div>
+            <h2>14 alerts</h2>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <p>Stock Value</p>
+            </div>
+            <h2>$72,600</h2>
+          </article>
+        </section>
+
+        <section class="data-panel card-glass">
+          <div class="table-header">
+            <div>
+              <p class="section-label">Warehouse movement</p>
+              <h2>Recent transfers</h2>
+            </div>
+            <input class="table-search" type="search" placeholder="Search transfer log" />
+          </div>
+
+          <div class="data-table">
+            <div class="table-row header">
+              <span>Date</span>
+              <span>Item</span>
+              <span>From</span>
+              <span>To</span>
+              <span>Qty</span>
+              <span>Status</span>
+            </div>
+            <div class="table-row">
+              <span>Jun 1</span>
+              <span>Smart Scale</span>
+              <span>Warehouse A</span>
+              <span>Store 3</span>
+              <span>18</span>
+              <span class="chip success">Complete</span>
+            </div>
+            <div class="table-row">
+              <span>May 30</span>
+              <span>Organic Oil</span>
+              <span>Vendor</span>
+              <span>Warehouse B</span>
+              <span>60</span>
+              <span class="chip neutral">Received</span>
+            </div>
+            <div class="table-row">
+              <span>May 29</span>
+              <span>Silver Watch</span>
+              <span>Store 2</span>
+              <span>Store 1</span>
+              <span>4</span>
+              <span class="chip warning">Pending</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script src="scripts.js"></script>
+  </body>
+</html>

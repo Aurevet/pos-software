@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>simplepos - Sales</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <div>
+            <p class="brand-title">simplepos</p>
+            <p class="brand-subtitle">Restaurant & Hotel POS</p>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <a class="nav-item" href="index.html"><span>Dashboard</span></a>
+          <a class="nav-item" href="pos-billing.html"><span>POS Billing</span></a>
+          <a class="nav-item" href="products.html"><span>Products</span></a>
+          <a class="nav-item" href="inventory.html"><span>Inventory</span></a>
+          <a class="nav-item active" href="sales.html"><span>Sales</span></a>
+          <a class="nav-item" href="customers.html"><span>Customers</span></a>
+          <a class="nav-item" href="reports.html"><span>Reports</span></a>
+          <a class="nav-item" href="settings.html"><span>Settings</span></a>
+        </nav>
+
+        <div class="sidebar-footer card-glass">
+          <p class="sidebar-footer-title">Sales Insights</p>
+          <p class="sidebar-footer-text">Track orders, invoices, and customer conversions.</p>
+        </div>
+      </aside>
+
+      <div class="main-panel">
+        <header class="topbar card-glass">
+          <div class="topbar-left">
+            <div class="page-label">
+              <span class="dot"></span>
+              <span>Commerce</span>
+            </div>
+            <h1>Sales Management</h1>
+          </div>
+
+          <div class="topbar-right">
+            <button class="icon-button" id="helpButton">Help</button>
+            <div class="profile-pill">
+              <span>AM</span>
+              <span>Alex Meyer</span>
+            </div>
+          </div>
+        </header>
+
+        <section class="page-intro card-glass">
+          <div>
+            <p class="section-label">Order pipeline</p>
+            <h2>Manage invoices and quotations</h2>
+            <p class="page-intro-text">See sales status, due payments, and the next actions for each order.</p>
+          </div>
+          <div class="button-row">
+            <a class="primary-button" href="pos-billing.html">New Order</a>
+            <a class="secondary-button outline" href="reports.html">Sales Report</a>
+          </div>
+        </section>
+
+        <section class="data-panel card-glass">
+          <div class="table-header">
+            <div>
+              <p class="section-label">Recent sales</p>
+              <h2>Latest invoice activity</h2>
+            </div>
+            <input class="table-search" type="search" placeholder="Search invoices" />
+          </div>
+
+          <div id="salesTable" class="data-table">
+            <div class="table-row header">
+              <span>Invoice</span>
+              <span>Customer</span>
+              <span>Date</span>
+              <span>Total</span>
+              <span>Status</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script src="scripts.js"></script>
+  </body>
+</html>
