@@ -1,8 +1,100 @@
 // ===== DATABASE LAYER =====
 const DB_KEY = 'simplepos_products';
 const SALES_KEY = 'simplepos_sales';
+const API_BASE = 'http://localhost:8000/api';
+const AUTH_KEY = 'simplepos_auth';
+const AUTH_USER_KEY = 'simplepos_user';
+const PUBLIC_PAGES = ['login.html'];
+
+function getCurrentPage() {
+  return window.location.pathname.split('/').pop() || 'index.html';
+}
+
+function isLoggedIn() {
+  return localStorage.getItem(AUTH_KEY) === '1';
+}
+
+function getCurrentUser() {
+  const raw = localStorage.getItem(AUTH_USER_KEY);
+  try {
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function setCurrentUser(user) {
+  localStorage.setItem(AUTH_KEY, '1');
+  localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+}
+
+function logout() {
+  localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(AUTH_USER_KEY);
+  window.location.href = 'login.html';
+}
+
+function setUserProfile() {
+  const user = getCurrentUser();
+  if (!user || !profilePill) return;
+  const initials = (user.name || user.username || 'U')
+    .split(' ')
+    .map(part => part[0] || '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  profilePill.textContent = initials;
+  profilePill.title = user.name || user.username || 'User';
+}
+
+function requireLogin() {
+  const page = getCurrentPage();
+  if (PUBLIC_PAGES.includes(page)) {
+    if (isLoggedIn()) {
+      window.location.href = 'index.html';
+    }
+    return;
+  }
+
+  if (!isLoggedIn()) {
+    window.location.href = 'login.html';
+  }
+}
+
+requireLogin();
+
+async function requestBackend(endpoint, method = 'GET', body = null, queryParams = {}) {
+  const url = new URL(`${API_BASE}/${endpoint}.php`);
+  Object.entries(queryParams).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      url.searchParams.set(key, String(value));
+    }
+  });
+
+  const options = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== null) {
+    options.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(url.toString(), options);
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Backend ${endpoint} request failed: ${response.status} ${text}`);
+  }
+
+  return response.json();
+}
 
 class ProductDB {
+  static normalizeProducts(products) {
+    return products.map(product => ({
+      ...product,
+      id: product.id || product.sku || `prod-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      createdAt: product.createdAt || new Date().toISOString(),
+      active: product.active !== false
+    }));
+  }
+
   static init() {
     if (!localStorage.getItem(DB_KEY)) {
       const seedProducts = [
@@ -31,24 +123,35 @@ class ProductDB {
         { sku: 'SPORTS-001', name: 'Yoga Mat', category: 'sports', description: '6mm thick non-slip yoga mat', price: 25.99, cost: 8.00, stock: 22, minStock: 3, tax: 12, barcode: '1234567890023', unit: 'piece', active: true },
         { sku: 'SPORTS-002', name: 'Dumbbell Set', category: 'sports', description: '5-20kg adjustable dumbbell set', price: 159.99, cost: 60.00, stock: 4, minStock: 1, tax: 12, barcode: '1234567890024', unit: 'piece', active: true },
       ];
-      localStorage.setItem(DB_KEY, JSON.stringify(seedProducts));
+      localStorage.setItem(DB_KEY, JSON.stringify(this.normalizeProducts(seedProducts)));
     }
   }
 
   static getAllProducts() {
     const data = localStorage.getItem(DB_KEY);
-    return data ? JSON.parse(data) : [];
+    const products = data ? JSON.parse(data) : [];
+    return this.normalizeProducts(Array.isArray(products) ? products : []);
   }
 
   static addProduct(product) {
     const products = this.getAllProducts();
     const newProduct = {
       ...product,
-      id: Date.now().toString(),
+      id: product.id || product.sku || Date.now().toString(),
       createdAt: new Date().toISOString()
     };
-    products.push(newProduct);
+    products.unshift(newProduct);
     localStorage.setItem(DB_KEY, JSON.stringify(products));
+
+    requestBackend('products', 'POST', newProduct)
+      .then(remote => {
+        if (remote && remote.id) {
+          newProduct.id = remote.id;
+          localStorage.setItem(DB_KEY, JSON.stringify(products));
+        }
+      })
+      .catch(() => {});
+
     return newProduct;
   }
 
@@ -56,8 +159,12 @@ class ProductDB {
     const products = this.getAllProducts();
     const index = products.findIndex(p => p.sku === sku);
     if (index !== -1) {
-      products[index] = { ...products[index], ...updates };
+      products[index] = { ...products[index], ...updates, updatedAt: new Date().toISOString() };
       localStorage.setItem(DB_KEY, JSON.stringify(products));
+      const id = products[index].id;
+      if (id) {
+        requestBackend('products', 'PUT', products[index], { id }).catch(() => {});
+      }
       return products[index];
     }
     return null;
@@ -65,13 +172,33 @@ class ProductDB {
 
   static deleteProduct(sku) {
     const products = this.getAllProducts();
+    const product = products.find(p => p.sku === sku);
     const filtered = products.filter(p => p.sku !== sku);
     localStorage.setItem(DB_KEY, JSON.stringify(filtered));
+    if (product && product.id) {
+      requestBackend('products', 'DELETE', null, { id: product.id }).catch(() => {});
+    }
+  }
+
+  static async syncWithBackend() {
+    try {
+      const remoteProducts = await requestBackend('products');
+      if (Array.isArray(remoteProducts)) {
+        localStorage.setItem(DB_KEY, JSON.stringify(this.normalizeProducts(remoteProducts)));
+      }
+    } catch (error) {
+      console.warn('Product backend sync failed:', error.message);
+    }
   }
 
   static getProductBySku(sku) {
     const products = this.getAllProducts();
     return products.find(p => p.sku === sku);
+  }
+
+  static getProductIdBySku(sku) {
+    const product = this.getProductBySku(sku);
+    return product ? product.id : null;
   }
 
   static getProductsByCategory(category) {
@@ -101,6 +228,16 @@ class ProductDB {
 ProductDB.init();
 
 class SalesDB {
+  static normalizeSales(sales) {
+    return sales.map(sale => ({
+      ...sale,
+      id: sale.id || sale.invoiceNumber || `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      createdAt: sale.createdAt || new Date().toISOString(),
+      date: sale.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      status: sale.status || 'Paid'
+    }));
+  }
+
   static init() {
     if (!localStorage.getItem(SALES_KEY)) {
       const seedSales = [
@@ -130,29 +267,51 @@ class SalesDB {
           ]
         }
       ];
-      localStorage.setItem(SALES_KEY, JSON.stringify(seedSales));
+      localStorage.setItem(SALES_KEY, JSON.stringify(this.normalizeSales(seedSales)));
     }
   }
 
   static getAllSales() {
     const data = localStorage.getItem(SALES_KEY);
-    return data ? JSON.parse(data) : [];
+    const sales = data ? JSON.parse(data) : [];
+    return this.normalizeSales(Array.isArray(sales) ? sales : []);
   }
 
   static addSale(sale) {
     const sales = this.getAllSales();
     const newSale = {
-      id: Date.now().toString(),
-      createdAt: new Date().toISOString(),
+      id: sale.id || sale.invoiceNumber || Date.now().toString(),
+      createdAt: sale.createdAt || new Date().toISOString(),
       ...sale
     };
     sales.unshift(newSale);
     localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+
+    requestBackend('sales', 'POST', newSale)
+      .then(remote => {
+        if (remote && remote.id) {
+          newSale.id = remote.id;
+          localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+        }
+      })
+      .catch(() => {});
+
     return newSale;
   }
 
   static getSaleByInvoice(invoiceNumber) {
     return this.getAllSales().find(sale => sale.invoiceNumber === invoiceNumber);
+  }
+
+  static async syncWithBackend() {
+    try {
+      const remoteSales = await requestBackend('sales');
+      if (Array.isArray(remoteSales)) {
+        localStorage.setItem(SALES_KEY, JSON.stringify(this.normalizeSales(remoteSales)));
+      }
+    } catch (error) {
+      console.warn('Sales backend sync failed:', error.message);
+    }
   }
 }
 
@@ -179,6 +338,9 @@ const formMessage = document.getElementById('formMessage');
 const salesTable = document.getElementById('salesTable');
 const addSelectedButton = document.getElementById('addSelectedToBill');
 const selectedCount = document.getElementById('selectedCount');
+const loginForm = document.getElementById('loginForm');
+const loginError = document.getElementById('loginError');
+const profilePill = document.querySelector('.profile-pill');
 
 const cart = {};
 let selectedPayment = 'Cash';
@@ -884,6 +1046,31 @@ if (settingsButton) {
   });
 }
 
+if (profilePill) {
+  profilePill.addEventListener('click', () => {
+    logout();
+  });
+}
+
+if (loginForm) {
+  loginForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const username = document.getElementById('username')?.value.trim();
+    const password = document.getElementById('password')?.value || '';
+
+    if (username === 'admin' && password === 'admin123') {
+      setCurrentUser({ name: 'Admin User', username });
+      window.location.href = 'index.html';
+      return;
+    }
+
+    if (loginError) {
+      loginError.textContent = 'Invalid username or password';
+      loginError.style.display = 'block';
+    }
+  });
+}
+
 if (printBillButton) {
   printBillButton.addEventListener('click', () => showToast('Print action sent to printer'));
 }
@@ -994,5 +1181,17 @@ updateSelectedCount();
 if (cartTable) {
   loadSelectedProductsIntoCart();
 }
+
+setUserProfile();
+
+async function syncBackendData() {
+  await Promise.all([ProductDB.syncWithBackend(), SalesDB.syncWithBackend()]);
+  renderDynamicProducts();
+  renderDynamicProductTable();
+  renderSalesTable();
+}
+
+syncBackendData();
+
 // Render dashboard stats when present
 renderDashboard();
