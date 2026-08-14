@@ -317,6 +317,129 @@ class SalesDB {
 
 SalesDB.init();
 
+// ===== CUSTOMIZABLE LISTS (generic CRUD for categories, tables, and any future department) =====
+const LIST_DEFINITIONS = {
+  categories: {
+    label: 'Categories',
+    nameHint: 'Internal value (lowercase, e.g. "grocery")',
+    fields: [{ key: 'label', label: 'Display label', placeholder: 'e.g. Grocery' }],
+    seed: [
+      { id: 'cat-grocery', name: 'grocery', label: 'Grocery' },
+      { id: 'cat-electronics', name: 'electronics', label: 'Electronics' },
+      { id: 'cat-fashion', name: 'fashion', label: 'Fashion' },
+      { id: 'cat-pharmacy', name: 'pharmacy', label: 'Pharmacy' },
+      { id: 'cat-home', name: 'home', label: 'Home & Kitchen' },
+      { id: 'cat-sports', name: 'sports', label: 'Sports & Outdoors' },
+      { id: 'cat-books', name: 'books', label: 'Books & Media' }
+    ]
+  },
+  tables: {
+    label: 'Tables',
+    nameHint: 'Table or order-type name, e.g. "Table 7"',
+    fields: [],
+    seed: [
+      { id: 'tbl-takeaway', name: 'New Take-away', type: 'special' },
+      { id: 'tbl-delivery', name: 'New Delivery', type: 'special' },
+      { id: 'tbl-1', name: 'Table 1', type: 'table' },
+      { id: 'tbl-2', name: 'Table 2', type: 'table' },
+      { id: 'tbl-3', name: 'Table 3', type: 'table' },
+      { id: 'tbl-4', name: 'Table 4', type: 'table' },
+      { id: 'tbl-5', name: 'Table 5', type: 'table' },
+      { id: 'tbl-6', name: 'Table 6', type: 'table' }
+    ]
+  },
+  paymentMethods: {
+    label: 'Payment Methods',
+    nameHint: 'Payment method name, e.g. "Gift Card"',
+    fields: [],
+    seed: [
+      { id: 'pm-cash', name: 'Cash' },
+      { id: 'pm-card', name: 'Card' },
+      { id: 'pm-upi', name: 'UPI' },
+      { id: 'pm-wallet', name: 'Wallet' }
+    ]
+  },
+  units: {
+    label: 'Units',
+    nameHint: 'Internal value (lowercase, e.g. "box")',
+    fields: [{ key: 'label', label: 'Display label', placeholder: 'e.g. Box' }],
+    seed: [
+      { id: 'unit-piece', name: 'piece', label: 'Piece' },
+      { id: 'unit-kg', name: 'kg', label: 'Kilogram' },
+      { id: 'unit-liter', name: 'liter', label: 'Liter' },
+      { id: 'unit-meter', name: 'meter', label: 'Meter' },
+      { id: 'unit-pack', name: 'pack', label: 'Pack' }
+    ]
+  }
+};
+
+function listStorageKey(name) {
+  return `simplepos_list_${name}`;
+}
+
+class ListsDB {
+  static init(name) {
+    if (!LIST_DEFINITIONS[name]) return;
+    if (!localStorage.getItem(listStorageKey(name))) {
+      localStorage.setItem(listStorageKey(name), JSON.stringify(LIST_DEFINITIONS[name].seed));
+    }
+  }
+
+  static getAll(name) {
+    ListsDB.init(name);
+    const data = localStorage.getItem(listStorageKey(name));
+    const items = data ? JSON.parse(data) : [];
+    return Array.isArray(items) ? items : [];
+  }
+
+  static add(name, item) {
+    const items = ListsDB.getAll(name);
+    const newItem = { id: `item-${Date.now()}-${Math.random().toString(36).slice(2)}`, ...item };
+    items.push(newItem);
+    localStorage.setItem(listStorageKey(name), JSON.stringify(items));
+
+    requestBackend('lists', 'POST', newItem, { list: name })
+      .then(remote => {
+        if (remote && remote.id) {
+          newItem.id = remote.id;
+          localStorage.setItem(listStorageKey(name), JSON.stringify(items));
+        }
+      })
+      .catch(() => {});
+
+    return newItem;
+  }
+
+  static update(name, id, updates) {
+    const items = ListsDB.getAll(name);
+    const index = items.findIndex(item => item.id === id);
+    if (index === -1) return null;
+    items[index] = { ...items[index], ...updates };
+    localStorage.setItem(listStorageKey(name), JSON.stringify(items));
+    requestBackend('lists', 'PUT', items[index], { list: name, id }).catch(() => {});
+    return items[index];
+  }
+
+  static remove(name, id) {
+    const items = ListsDB.getAll(name).filter(item => item.id !== id);
+    localStorage.setItem(listStorageKey(name), JSON.stringify(items));
+    requestBackend('lists', 'DELETE', null, { list: name, id }).catch(() => {});
+  }
+
+  static async syncWithBackend(name) {
+    try {
+      const remoteItems = await requestBackend('lists', 'GET', null, { list: name });
+      if (Array.isArray(remoteItems) && remoteItems.length > 0) {
+        localStorage.setItem(listStorageKey(name), JSON.stringify(remoteItems));
+      }
+    } catch (error) {
+      console.warn(`List backend sync failed for ${name}:`, error.message);
+    }
+  }
+}
+
+Object.keys(LIST_DEFINITIONS).forEach(name => ListsDB.init(name));
+
 // ===== DOM ELEMENTS =====
 const helpButton = document.getElementById('helpButton');
 const refreshButton = document.getElementById('refreshButton');
@@ -332,7 +455,6 @@ const searchInput = document.getElementById('productSearch');
 const paymentButtons = document.querySelectorAll('.payment-options .pill');
 const actionButtons = document.querySelectorAll('[data-action]');
 const tableSearchInputs = document.querySelectorAll('.table-search');
-const tabButtons = document.querySelectorAll('.tab');
 const addProductForm = document.getElementById('addProductForm');
 const formMessage = document.getElementById('formMessage');
 const salesTable = document.getElementById('salesTable');
@@ -373,6 +495,16 @@ function loadTableCart(table) {
 
 function formatCurrency(value) {
   return `$${value.toFixed(2)}`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
 }
 
 // dark theme removed — no-op
@@ -416,10 +548,10 @@ function renderDynamicProducts() {
     
     const initials = product.name.split(' ').map(w => w[0]).join('').toUpperCase();
     card.innerHTML = `
-      <div class="product-image">${initials}</div>
+      <div class="product-image">${escapeHtml(initials)}</div>
       <div class="product-info">
-        <h3>${product.name}</h3>
-        <p>SKU: ${product.sku}</p>
+        <h3>${escapeHtml(product.name)}</h3>
+        <p>SKU: ${escapeHtml(product.sku)}</p>
         <div class="product-meta">
           <span>${formatCurrency(product.price)}</span>
           <span>${product.stock} in stock</span>
@@ -446,29 +578,34 @@ function renderDynamicProductTable() {
       <span>Price</span>
       <span>Stock</span>
       <span>Status</span>
+      <span>Actions</span>
     </div>
   `;
-  
+
   products.forEach(product => {
     const initials = product.name.split(' ').map(w => w[0]).join('').toUpperCase();
     const stockStatus = product.stock <= product.minStock ? 'warning' : 'success';
     const stockLabel = product.stock <= product.minStock ? 'Low stock' : 'Active';
-    
+
     const isSelected = selectedProductSkus.has(product.sku);
     html += `
-      <div class="table-row${isSelected ? ' selected' : ''}" data-sku="${product.sku}">
-        <span><input type="checkbox" class="row-select" data-sku="${product.sku}" ${isSelected ? 'checked' : ''} /></span>
-        <span>${initials}</span>
-        <span>${product.sku}</span>
-        <span>${product.name}</span>
-        <span>${product.category}</span>
+      <div class="table-row${isSelected ? ' selected' : ''}" data-sku="${escapeHtml(product.sku)}">
+        <span><input type="checkbox" class="row-select" data-sku="${escapeHtml(product.sku)}" ${isSelected ? 'checked' : ''} /></span>
+        <span>${escapeHtml(initials)}</span>
+        <span>${escapeHtml(product.sku)}</span>
+        <span>${escapeHtml(product.name)}</span>
+        <span>${escapeHtml(product.category)}</span>
         <span>${formatCurrency(product.price)}</span>
         <span>${product.stock}</span>
         <span class="chip ${stockStatus}">${stockLabel}</span>
+        <span class="row-actions">
+          <button type="button" class="text-button edit-product" data-sku="${escapeHtml(product.sku)}">Edit</button>
+          <button type="button" class="text-button danger delete-product" data-sku="${escapeHtml(product.sku)}">Delete</button>
+        </span>
       </div>
     `;
   });
-  
+
   table.innerHTML = html;
 }
 
@@ -498,10 +635,10 @@ function renderSalesTable() {
 
   sales.forEach(sale => {
     html += `
-      <div class="table-row" data-invoice="${sale.invoiceNumber}">
-        <span>${sale.invoiceNumber}</span>
-        <span>${sale.customer}</span>
-        <span>${sale.date}</span>
+      <div class="table-row" data-invoice="${escapeHtml(sale.invoiceNumber)}">
+        <span>${escapeHtml(sale.invoiceNumber)}</span>
+        <span>${escapeHtml(sale.customer)}</span>
+        <span>${escapeHtml(sale.date)}</span>
         <span>${formatCurrency(sale.total)}</span>
         <span class="chip ${sale.status === 'Paid' ? 'success' : sale.status === 'Pending' ? 'warning' : 'danger'}">${sale.status}</span>
       </div>
@@ -554,12 +691,12 @@ function renderCart() {
 
   items.forEach(item => {
     output += `
-      <div class="cart-row" data-sku="${item.sku}">
+      <div class="cart-row" data-sku="${escapeHtml(item.sku)}">
         <div>
-          <p class="cart-item-name">${item.name}</p>
+          <p class="cart-item-name">${escapeHtml(item.name)}</p>
           <p class="cart-item-meta">${formatCurrency(item.price)} · Stock ${item.stock}</p>
           <div class="cart-row-actions">
-            <button class="text-button remove-item" data-sku="${item.sku}">Remove</button>
+            <button class="text-button remove-item" data-sku="${escapeHtml(item.sku)}">Remove</button>
           </div>
         </div>
         <div class="qty-control">
@@ -627,6 +764,22 @@ function setPaymentMethod(button) {
   button.classList.add('active');
   selectedPayment = button.textContent.trim();
   showToast(`${selectedPayment} selected`);
+}
+
+function renderCategoryTabs() {
+  document.querySelectorAll('.category-tabs').forEach(container => {
+    const activeButton = container.querySelector('.tab.active');
+    const activeFilter = activeButton ? activeButton.dataset.filter : 'all';
+    container.querySelectorAll('.tab:not([data-filter="all"])').forEach(btn => btn.remove());
+    ListsDB.getAll('categories').forEach(category => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab' + (category.name === activeFilter ? ' active' : '');
+      btn.dataset.filter = category.name;
+      btn.textContent = category.label || category.name;
+      container.appendChild(btn);
+    });
+  });
 }
 
 function filterProductCards(filter) {
@@ -811,6 +964,30 @@ if (productGrid) {
 
 const productTable = document.getElementById('productTable');
 if (productTable) {
+  productTable.addEventListener('click', event => {
+    const editButton = event.target.closest('.edit-product');
+    if (editButton) {
+      window.location.href = `add-product.html?sku=${encodeURIComponent(editButton.dataset.sku)}`;
+      return;
+    }
+
+    const deleteButton = event.target.closest('.delete-product');
+    if (deleteButton) {
+      const sku = deleteButton.dataset.sku;
+      const product = ProductDB.getProductBySku(sku);
+      if (!product) return;
+      const confirmed = window.confirm(`Delete "${product.name}" (${sku})? This cannot be undone.`);
+      if (!confirmed) return;
+      ProductDB.deleteProduct(sku);
+      selectedProductSkus.delete(sku);
+      saveSelectedProducts();
+      updateSelectedCount();
+      renderDynamicProducts();
+      renderDynamicProductTable();
+      showToast(`${product.name} deleted`);
+    }
+  });
+
   productTable.addEventListener('change', event => {
     const checkbox = event.target.closest('.row-select');
     if (!checkbox) return;
@@ -842,16 +1019,26 @@ if (addSelectedButton) {
   });
 }
 
-// Table card behavior: open dedicated billing page for the table
-const tableCards = document.querySelectorAll('.table-card');
-if (tableCards) {
-  tableCards.forEach(card => {
-    card.addEventListener('click', () => {
-      const tableName = card.textContent.trim();
-      // navigate to table-specific billing page
-      window.location.href = `table.html?table=${encodeURIComponent(tableName)}`;
-    });
-  });
+// Table card behavior: open dedicated billing page for the table.
+// Adding/removing tables is a customization action and lives only on the Manage Lists (Settings) page.
+document.addEventListener('click', event => {
+  const card = event.target.closest('.table-card');
+  if (!card) return;
+  const tableName = card.dataset.tableName;
+  if (tableName) {
+    window.location.href = `table.html?table=${encodeURIComponent(tableName)}`;
+  }
+});
+
+function renderTableCards() {
+  const container = document.getElementById('tableCardGrid');
+  if (!container) return;
+  const tables = ListsDB.getAll('tables');
+  container.innerHTML = tables.map(item => `
+    <article class="table-card" data-table-id="${escapeHtml(item.id)}" data-table-name="${escapeHtml(item.name)}">
+      <span class="table-card-name">${escapeHtml(item.name)}</span>
+    </article>
+  `).join('');
 }
 
 if (cartTable) {
@@ -892,22 +1079,49 @@ if (tableSearchInputs) {
   });
 }
 
-if (tabButtons) {
-  tabButtons.forEach(button => {
-    button.addEventListener('click', () => {
-      tabButtons.forEach(btn => btn.classList.remove('active'));
-      button.classList.add('active');
-      const filter = button.dataset.filter ? button.dataset.filter.toLowerCase() : 'all';
-      filterProductCards(filter);
-    });
-  });
-}
+document.addEventListener('click', event => {
+  const button = event.target.closest('.category-tabs .tab');
+  if (!button) return;
+  const container = button.closest('.category-tabs');
+  container.querySelectorAll('.tab').forEach(btn => btn.classList.remove('active'));
+  button.classList.add('active');
+  const filter = button.dataset.filter ? button.dataset.filter.toLowerCase() : 'all';
+  filterProductCards(filter);
+});
 
 if (paymentButtons) {
   paymentButtons.forEach(button => {
     button.addEventListener('click', () => setPaymentMethod(button));
   });
 }
+
+// Sidebar navigation: mark active link and open the group containing the current page
+function initSidebarNav() {
+  const currentPage = getCurrentPage();
+  const settingsPages = ['settings.html', 'settings-business.html', 'settings-billing.html', 'settings-roles.html', 'settings-integrations.html', 'audit-logs.html', 'manage-lists.html'];
+
+  document.querySelectorAll('.sidebar-nav [data-nav]').forEach(link => {
+    link.classList.toggle('active', link.dataset.nav === currentPage);
+  });
+
+  document.querySelectorAll('.nav-group').forEach(group => {
+    const toggle = group.querySelector('.nav-group-toggle');
+    const isCurrentGroup = group.dataset.navGroup === 'settings' && settingsPages.includes(currentPage);
+
+    if (isCurrentGroup) {
+      group.classList.add('open');
+      if (toggle) toggle.classList.add('active');
+    }
+
+    if (toggle) {
+      toggle.addEventListener('click', () => {
+        group.classList.toggle('open');
+      });
+    }
+  });
+}
+
+initSidebarNav();
 
 // Sidebar toggle (collapse / expand)
 function toggleSidebar() {
@@ -990,7 +1204,7 @@ function renderDashboard() {
       div.style.display = 'flex';
       div.style.justifyContent = 'space-between';
       div.style.padding = '8px 0';
-      div.innerHTML = `<span>${s.invoiceNumber || ''} • ${s.customer || 'Walk-in'}</span><strong>${formatCurrency(s.total || 0)}</strong>`;
+      div.innerHTML = `<span>${escapeHtml(s.invoiceNumber || '')} • ${escapeHtml(s.customer || 'Walk-in')}</span><strong>${formatCurrency(s.total || 0)}</strong>`;
       recentSalesList.appendChild(div);
     });
   }
@@ -1093,7 +1307,7 @@ if (generateInvoiceButton) {
       }
       if (currentTable) {
         localStorage.removeItem(`simplepos_table_cart_${currentTable}`);
-        tableCards.forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.table-card').forEach(c => c.classList.remove('active'));
         currentTable = null;
       }
     }
@@ -1111,11 +1325,68 @@ if (actionButtons) {
   });
 }
 
-// ===== ADD PRODUCT FORM HANDLER =====
+// ===== ADD / EDIT PRODUCT FORM HANDLER =====
+function populateSelectFromList(select, listName, placeholderLabel) {
+  if (!select) return;
+  const currentValue = select.value;
+  const items = ListsDB.getAll(listName);
+  const placeholder = placeholderLabel ? `<option value="">${escapeHtml(placeholderLabel)}</option>` : '';
+  select.innerHTML = placeholder + items
+    .map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.label || item.name)}</option>`)
+    .join('');
+  if (currentValue) select.value = currentValue;
+}
+
+function renderCategoryOptions() {
+  populateSelectFromList(document.getElementById('productCategory'), 'categories', 'Select a category');
+}
+
+function renderUnitOptions() {
+  populateSelectFromList(document.getElementById('productUnit'), 'units', null);
+}
+
+function initProductFormEditMode() {
+  if (!addProductForm) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const sku = params.get('sku');
+  if (!sku) return;
+
+  const product = ProductDB.getProductBySku(sku);
+  if (!product) {
+    showToast('Product not found');
+    window.location.href = 'products.html';
+    return;
+  }
+
+  document.getElementById('editingSku').value = product.sku;
+  document.getElementById('productName').value = product.name || '';
+  const skuInput = document.getElementById('productSku');
+  skuInput.value = product.sku || '';
+  skuInput.readOnly = true;
+  document.getElementById('productCategory').value = product.category || '';
+  document.getElementById('productDescription').value = product.description || '';
+  document.getElementById('productPrice').value = product.price ?? '';
+  document.getElementById('productCost').value = product.cost ?? '';
+  document.getElementById('productStock').value = product.stock ?? '';
+  document.getElementById('productMinStock').value = product.minStock ?? '';
+  document.getElementById('productTax').value = product.tax ?? '';
+  document.getElementById('productBarcode').value = product.barcode || '';
+  document.getElementById('productUnit').value = product.unit || '';
+  document.getElementById('productActive').checked = product.active !== false;
+
+  const heading = document.getElementById('formHeading');
+  if (heading) heading.textContent = 'Edit Product';
+  const submitButton = document.getElementById('submitProductButton');
+  if (submitButton) submitButton.textContent = 'Save Changes';
+}
+
 if (addProductForm) {
   addProductForm.addEventListener('submit', event => {
     event.preventDefault();
-    
+
+    const editingSku = document.getElementById('editingSku').value;
+
     const formData = {
       sku: document.getElementById('productSku').value.trim().toUpperCase(),
       name: document.getElementById('productName').value.trim(),
@@ -1137,25 +1408,169 @@ if (addProductForm) {
       return;
     }
 
-    // Check for duplicate SKU
-    if (ProductDB.getProductBySku(formData.sku)) {
-      showFormMessage('SKU already exists. Please use a different SKU.', 'error');
-      return;
+    if (editingSku) {
+      ProductDB.updateProduct(editingSku, formData);
+      showFormMessage('Product updated successfully! Redirecting...', 'success');
+    } else {
+      // Check for duplicate SKU
+      if (ProductDB.getProductBySku(formData.sku)) {
+        showFormMessage('SKU already exists. Please use a different SKU.', 'error');
+        return;
+      }
+      ProductDB.addProduct(formData);
+      showFormMessage('Product added successfully! Redirecting...', 'success');
+      addProductForm.reset();
     }
 
-    // Add product to database
-    ProductDB.addProduct(formData);
-    showFormMessage('Product added successfully! Redirecting...', 'success');
-    
-    // Reset form
-    addProductForm.reset();
-    
     // Redirect after 1.5 seconds
     setTimeout(() => {
       window.location.href = 'products.html';
     }, 1500);
   });
+
+  renderCategoryOptions();
+  renderUnitOptions();
+  initProductFormEditMode();
 }
+
+// ===== MANAGE LISTS PAGE (generic add/delete UI for any customizable list) =====
+function slugify(value) {
+  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+function getActiveListName() {
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get('list');
+  return LIST_DEFINITIONS[requested] ? requested : Object.keys(LIST_DEFINITIONS)[0];
+}
+
+function renderManageListsTabs(activeName) {
+  const container = document.getElementById('listTabs');
+  if (!container) return;
+  container.innerHTML = Object.keys(LIST_DEFINITIONS).map(name => {
+    const isActive = name === activeName;
+    return `<a class="tab${isActive ? ' active' : ''}" href="manage-lists.html?list=${encodeURIComponent(name)}">${escapeHtml(LIST_DEFINITIONS[name].label)}</a>`;
+  }).join('');
+}
+
+function renderManageListsItems(activeName) {
+  const container = document.getElementById('listItemsTable');
+  if (!container) return;
+  const definition = LIST_DEFINITIONS[activeName];
+  const items = ListsDB.getAll(activeName);
+  const extraHeaders = definition.fields.map(field => `<span>${escapeHtml(field.label)}</span>`).join('');
+
+  let html = `<div class="table-row header"><span>Name</span>${extraHeaders}<span>Actions</span></div>`;
+
+  if (items.length === 0) {
+    html += `<div class="table-row empty-state"><span class="empty-message">No items yet. Add one below.</span></div>`;
+  } else {
+    items.forEach(item => {
+      const extraCells = definition.fields.map(field => `<span>${escapeHtml(item[field.key] || '')}</span>`).join('');
+      html += `
+        <div class="table-row" data-id="${escapeHtml(item.id)}">
+          <span>${escapeHtml(item.name)}</span>
+          ${extraCells}
+          <span class="row-actions">
+            <button type="button" class="text-button rename-list-item" data-id="${escapeHtml(item.id)}">Rename</button>
+            <button type="button" class="text-button danger delete-list-item" data-id="${escapeHtml(item.id)}">Delete</button>
+          </span>
+        </div>
+      `;
+    });
+  }
+
+  container.innerHTML = html;
+}
+
+function renderManageListsForm(activeName) {
+  const definition = LIST_DEFINITIONS[activeName];
+  const heading = document.getElementById('listHeading');
+  if (heading) heading.textContent = definition.label;
+  const hint = document.getElementById('listHint');
+  if (hint) hint.textContent = definition.nameHint || '';
+
+  const extraFieldsContainer = document.getElementById('addItemExtraFields');
+  if (extraFieldsContainer) {
+    extraFieldsContainer.innerHTML = definition.fields.map(field => `
+      <div class="form-group">
+        <label for="newItem_${field.key}">${escapeHtml(field.label)}</label>
+        <input type="text" id="newItem_${field.key}" data-field-key="${escapeHtml(field.key)}" placeholder="${escapeHtml(field.placeholder || '')}" />
+      </div>
+    `).join('');
+  }
+}
+
+function renderManageListsPage() {
+  if (!document.getElementById('listTabs')) return;
+  const activeName = getActiveListName();
+  renderManageListsTabs(activeName);
+  renderManageListsForm(activeName);
+  renderManageListsItems(activeName);
+}
+
+const addListItemForm = document.getElementById('addListItemForm');
+if (addListItemForm) {
+  addListItemForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const activeName = getActiveListName();
+    const definition = LIST_DEFINITIONS[activeName];
+    const nameInput = document.getElementById('newItemName');
+    const rawName = nameInput.value.trim();
+    if (!rawName) return;
+
+    const payload = { name: definition.fields.length ? slugify(rawName) || rawName : rawName };
+    definition.fields.forEach(field => {
+      const input = document.getElementById(`newItem_${field.key}`);
+      const value = input && input.value.trim() ? input.value.trim() : rawName;
+      payload[field.key] = value;
+    });
+
+    ListsDB.add(activeName, payload);
+    addListItemForm.reset();
+    renderManageListsItems(activeName);
+    showToast(`${rawName} added to ${definition.label}`);
+  });
+}
+
+const listItemsTable = document.getElementById('listItemsTable');
+if (listItemsTable) {
+  listItemsTable.addEventListener('click', event => {
+    const activeName = getActiveListName();
+
+    const deleteButton = event.target.closest('.delete-list-item');
+    if (deleteButton) {
+      const id = deleteButton.dataset.id;
+      const row = deleteButton.closest('.table-row');
+      const label = row ? row.querySelector('span').textContent : 'this item';
+      if (window.confirm(`Delete "${label}"? This cannot be undone.`)) {
+        ListsDB.remove(activeName, id);
+        renderManageListsItems(activeName);
+        showToast(`${label} deleted`);
+      }
+      return;
+    }
+
+    const renameButton = event.target.closest('.rename-list-item');
+    if (renameButton) {
+      const id = renameButton.dataset.id;
+      const items = ListsDB.getAll(activeName);
+      const item = items.find(entry => entry.id === id);
+      if (!item) return;
+      const newName = window.prompt('New name:', item.name);
+      if (!newName || !newName.trim()) return;
+      const definition = LIST_DEFINITIONS[activeName];
+      const updates = { name: definition.fields.length ? slugify(newName) || newName : newName.trim() };
+      definition.fields.forEach(field => {
+        if (field.key === 'label') updates.label = newName.trim();
+      });
+      ListsDB.update(activeName, id, updates);
+      renderManageListsItems(activeName);
+    }
+  });
+}
+
+renderManageListsPage();
 
 // Business settings form handler
 const businessForm = document.getElementById('businessForm');
@@ -1177,6 +1592,9 @@ renderCart();
 renderDynamicProducts();
 renderDynamicProductTable();
 renderSalesTable();
+renderCategoryOptions();
+renderCategoryTabs();
+renderTableCards();
 updateSelectedCount();
 if (cartTable) {
   loadSelectedProductsIntoCart();
@@ -1185,10 +1603,17 @@ if (cartTable) {
 setUserProfile();
 
 async function syncBackendData() {
-  await Promise.all([ProductDB.syncWithBackend(), SalesDB.syncWithBackend()]);
+  await Promise.all([
+    ProductDB.syncWithBackend(),
+    SalesDB.syncWithBackend(),
+    ...Object.keys(LIST_DEFINITIONS).map(name => ListsDB.syncWithBackend(name))
+  ]);
   renderDynamicProducts();
   renderDynamicProductTable();
   renderSalesTable();
+  renderCategoryOptions();
+  renderCategoryTabs();
+  renderTableCards();
 }
 
 syncBackendData();

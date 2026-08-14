@@ -24,13 +24,28 @@
         </div>
 
         <nav class="sidebar-nav">
-          <a class="nav-item active" href="index.html"><span>Dashboard</span></a>
-          <a class="nav-item" href="pos-billing.html"><span>Sell</span></a>
-          <a class="nav-item" href="customers.html"><span>Receipts</span></a>
-          <a class="nav-item" href="sales.html"><span>Customers</span></a>
-          <a class="nav-item" href="reports.html"><span>Analytics</span></a>
-          <a class="nav-item" href="settings.html"><span>Setup</span></a>
-          <a class="nav-item" href="products.html"><span>App Store</span></a>
+          <a class="nav-item" href="index.html" data-nav="index.html"><span>Dashboard</span></a>
+          <a class="nav-item" href="pos-billing.html" data-nav="pos-billing.html"><span>POS Billing</span></a>
+          <a class="nav-item" href="products.html" data-nav="products.html"><span>Products</span></a>
+          <a class="nav-item" href="inventory.html" data-nav="inventory.html"><span>Inventory</span></a>
+          <a class="nav-item" href="sales.html" data-nav="sales.html"><span>Sales</span></a>
+          <a class="nav-item" href="customers.html" data-nav="customers.html"><span>Customers</span></a>
+          <a class="nav-item" href="reports.html" data-nav="reports.html"><span>Reports</span></a>
+          <div class="nav-group" data-nav-group="settings">
+            <button type="button" class="nav-item nav-group-toggle">
+              <span>Settings</span>
+              <span class="nav-caret">▾</span>
+            </button>
+            <div class="nav-submenu">
+              <a class="nav-subitem" href="settings.html" data-nav="settings.html"><span>General</span></a>
+              <a class="nav-subitem" href="settings-business.html" data-nav="settings-business.html"><span>Business Info</span></a>
+              <a class="nav-subitem" href="settings-billing.html" data-nav="settings-billing.html"><span>Billing Settings</span></a>
+              <a class="nav-subitem" href="settings-roles.html" data-nav="settings-roles.html"><span>User Roles</span></a>
+              <a class="nav-subitem" href="settings-integrations.html" data-nav="settings-integrations.html"><span>Integrations</span></a>
+              <a class="nav-subitem" href="audit-logs.html" data-nav="audit-logs.html"><span>Audit Logs</span></a>
+              <a class="nav-subitem" href="manage-lists.html" data-nav="manage-lists.html"><span>Manage Lists</span></a>
+            </div>
+          </div>
         </nav>
 
         <div class="sidebar-footer card-glass">
@@ -43,10 +58,7 @@
         <header class="topbar card-glass restaurant-topbar">
           <div class="topbar-left">
             <button class="icon-button outline">☰</button>
-            <div>
-              <p class="section-label">Main register</p>
-              <h1>Restaurant POS</h1>
-            </div>
+            <h1>Restaurant POS</h1>
           </div>
           <div class="topbar-right restaurant-actions">
             <button class="icon-button" id="helpButton">Help</button>
@@ -57,20 +69,6 @@
             </div>
           </div>
         </header>
-
-        <section class="page-intro card-glass restaurant-intro">
-          <div>
-            <div class="tabs-row">
-              <button class="tab active">Orders <span class="tab-badge">0</span></button>
-              <button class="tab">Current</button>
-            </div>
-            <h2>Search Tables</h2>
-            <p class="page-intro-text">Pick a table or order type to start billing. Perfect for dine-in, takeaway and hotel room service.</p>
-          </div>
-          <div class="search-block">
-            <input class="table-search" type="search" placeholder="Search Tables" />
-          </div>
-        </section>
 
         <section class="card-glass">
           <div class="kpi-grid">
