@@ -29,34 +29,36 @@ class ProductModel
         ];
     }
 
-    public static function loadAll()
+    public static function loadAll($tenantId)
     {
-        $stmt = Database::connection()->query('SELECT * FROM products ORDER BY created_at DESC, id DESC');
+        $stmt = Database::connection()->prepare('SELECT * FROM products WHERE tenant_id = ? ORDER BY created_at DESC, id DESC');
+        $stmt->execute([$tenantId]);
         return array_map([self::class, 'mapRow'], $stmt->fetchAll());
     }
 
-    public static function findById($id)
+    public static function findById($tenantId, $id)
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM products WHERE id = ? LIMIT 1');
-        $stmt->execute([$id]);
+        $stmt = Database::connection()->prepare('SELECT * FROM products WHERE id = ? AND tenant_id = ? LIMIT 1');
+        $stmt->execute([$id, $tenantId]);
         return self::mapRow($stmt->fetch());
     }
 
-    public static function findBySku($sku)
+    public static function findBySku($tenantId, $sku)
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM products WHERE sku = ? LIMIT 1');
-        $stmt->execute([$sku]);
+        $stmt = Database::connection()->prepare('SELECT * FROM products WHERE sku = ? AND tenant_id = ? LIMIT 1');
+        $stmt->execute([$sku, $tenantId]);
         return self::mapRow($stmt->fetch());
     }
 
-    public static function create(array $payload)
+    public static function create($tenantId, array $payload)
     {
         $stmt = Database::connection()->prepare(
-            'INSERT INTO products (sku, name, category, description, price, cost, stock, min_stock, tax, barcode, unit, active)
-             VALUES (:sku, :name, :category, :description, :price, :cost, :stock, :minStock, :tax, :barcode, :unit, :active)'
+            'INSERT INTO products (tenant_id, sku, name, category, description, price, cost, stock, min_stock, tax, barcode, unit, active)
+             VALUES (:tenantId, :sku, :name, :category, :description, :price, :cost, :stock, :minStock, :tax, :barcode, :unit, :active)'
         );
 
         $stmt->execute([
+            ':tenantId' => $tenantId,
             ':sku' => $payload['sku'],
             ':name' => $payload['name'],
             ':category' => $payload['category'] ?? '',
@@ -71,12 +73,12 @@ class ProductModel
             ':active' => isset($payload['active']) ? (int) (bool) $payload['active'] : 1,
         ]);
 
-        return self::findBySku($payload['sku']);
+        return self::findBySku($tenantId, $payload['sku']);
     }
 
-    public static function update($id, array $payload)
+    public static function update($tenantId, $id, array $payload)
     {
-        if (!self::findById($id)) {
+        if (!self::findById($tenantId, $id)) {
             return null;
         }
 
@@ -94,7 +96,7 @@ class ProductModel
         ];
 
         $sets = [];
-        $params = [':id' => $id];
+        $params = [':id' => $id, ':tenantId' => $tenantId];
         foreach ($columnMap as $payloadKey => $column) {
             if (array_key_exists($payloadKey, $payload)) {
                 $sets[] = "$column = :$payloadKey";
@@ -107,24 +109,24 @@ class ProductModel
         }
 
         if (!empty($sets)) {
-            $sql = 'UPDATE products SET ' . implode(', ', $sets) . ' WHERE id = :id';
+            $sql = 'UPDATE products SET ' . implode(', ', $sets) . ' WHERE id = :id AND tenant_id = :tenantId';
             $stmt = Database::connection()->prepare($sql);
             $stmt->execute($params);
         }
 
-        return self::findById($id);
+        return self::findById($tenantId, $id);
     }
 
-    public static function delete($id)
+    public static function delete($tenantId, $id)
     {
-        $stmt = Database::connection()->prepare('DELETE FROM products WHERE id = ?');
-        return $stmt->execute([$id]);
+        $stmt = Database::connection()->prepare('DELETE FROM products WHERE id = ? AND tenant_id = ?');
+        return $stmt->execute([$id, $tenantId]);
     }
 
-    public static function decreaseStock(array $items)
+    public static function decreaseStock($tenantId, array $items)
     {
         $stmt = Database::connection()->prepare(
-            'UPDATE products SET stock = GREATEST(0, stock - :qty) WHERE sku = :sku'
+            'UPDATE products SET stock = GREATEST(0, stock - :qty) WHERE sku = :sku AND tenant_id = :tenantId'
         );
 
         foreach ($items as $item) {
@@ -133,7 +135,7 @@ class ProductModel
             if (!$sku || $qty <= 0) {
                 continue;
             }
-            $stmt->execute([':qty' => $qty, ':sku' => $sku]);
+            $stmt->execute([':qty' => $qty, ':sku' => $sku, ':tenantId' => $tenantId]);
         }
     }
 }

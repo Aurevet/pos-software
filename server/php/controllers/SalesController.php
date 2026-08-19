@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 
+use App\Framework\Auth;
 use App\Framework\Request;
 use App\Framework\Response;
 use App\Models\SaleModel;
@@ -10,7 +11,7 @@ class SalesController
 {
     public function index(Request $request, Response $response)
     {
-        $sales = SaleModel::loadAll();
+        $sales = SaleModel::loadAll(Auth::tenantId());
         $response->json($sales);
     }
 
@@ -21,8 +22,9 @@ class SalesController
             $response->json(['error' => 'items are required'], 400);
         }
 
-        $sale = SaleModel::create($payload);
-        ProductModel::decreaseStock($payload['items']);
+        $tenantId = Auth::tenantId();
+        $sale = SaleModel::create($tenantId, $payload);
+        ProductModel::decreaseStock($tenantId, $payload['items']);
         $response->json($sale, 201);
     }
 }

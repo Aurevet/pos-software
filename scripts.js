@@ -6,6 +6,17 @@ const AUTH_KEY = 'simplepos_auth';
 const AUTH_USER_KEY = 'simplepos_user';
 const PUBLIC_PAGES = ['login.html'];
 
+// Wipes every cached data key so a different tenant's data can never surface
+// on a shared browser, even for the instant before a fresh backend sync
+// completes. Called before writing a new session on login, and on logout.
+// Prefix-based (not an enumerated list) so any cache key added later -
+// per-list, per-table-cart, etc. - is swept automatically.
+function clearAllTenantData() {
+  Object.keys(localStorage)
+    .filter(key => key.startsWith('simplepos_') && key !== AUTH_KEY && key !== AUTH_USER_KEY)
+    .forEach(key => localStorage.removeItem(key));
+}
+
 function getCurrentPage() {
   return window.location.pathname.split('/').pop() || 'index.html';
 }
@@ -28,9 +39,15 @@ function setCurrentUser(user) {
   localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
 }
 
-function logout() {
+async function logout() {
+  try {
+    await requestBackend('auth', 'POST', { action: 'logout' });
+  } catch (error) {
+    // Session may already be gone server-side; still clear locally below.
+  }
   localStorage.removeItem(AUTH_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
+  clearAllTenantData();
   window.location.href = 'login.html';
 }
 
@@ -71,12 +88,28 @@ async function requestBackend(endpoint, method = 'GET', body = null, queryParams
     }
   });
 
-  const options = { method, headers: { 'Content-Type': 'application/json' } };
+  const options = {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include', // send the session cookie so the backend knows which tenant this is
+  };
   if (body !== null) {
     options.body = JSON.stringify(body);
   }
 
   const response = await fetch(url.toString(), options);
+  if (response.status === 401 && endpoint !== 'auth') {
+    // Server session is gone/expired (or never existed - e.g. background
+    // sync calls firing on login.html before anyone's logged in) - clear any
+    // stale cache and bounce back to login, unless we're already there.
+    clearAllTenantData();
+    localStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem(AUTH_USER_KEY);
+    if (!PUBLIC_PAGES.includes(getCurrentPage())) {
+      window.location.href = 'login.html';
+    }
+    throw new Error('Session expired');
+  }
   if (!response.ok) {
     const text = await response.text();
     throw new Error(`Backend ${endpoint} request failed: ${response.status} ${text}`);
@@ -590,15 +623,15 @@ function renderDynamicProductTable() {
     const isSelected = selectedProductSkus.has(product.sku);
     html += `
       <div class="table-row${isSelected ? ' selected' : ''}" data-sku="${escapeHtml(product.sku)}">
-        <span><input type="checkbox" class="row-select" data-sku="${escapeHtml(product.sku)}" ${isSelected ? 'checked' : ''} /></span>
-        <span>${escapeHtml(initials)}</span>
-        <span>${escapeHtml(product.sku)}</span>
-        <span>${escapeHtml(product.name)}</span>
-        <span>${escapeHtml(product.category)}</span>
-        <span>${formatCurrency(product.price)}</span>
-        <span>${product.stock}</span>
-        <span class="chip ${stockStatus}">${stockLabel}</span>
-        <span class="row-actions">
+        <span data-label="Select"><input type="checkbox" class="row-select" data-sku="${escapeHtml(product.sku)}" ${isSelected ? 'checked' : ''} /></span>
+        <span data-label="Image">${escapeHtml(initials)}</span>
+        <span data-label="SKU">${escapeHtml(product.sku)}</span>
+        <span data-label="Name">${escapeHtml(product.name)}</span>
+        <span data-label="Category">${escapeHtml(product.category)}</span>
+        <span data-label="Price">${formatCurrency(product.price)}</span>
+        <span data-label="Stock">${product.stock}</span>
+        <span data-label="Status" class="chip ${stockStatus}">${stockLabel}</span>
+        <span data-label="Actions" class="row-actions">
           <button type="button" class="text-button edit-product" data-sku="${escapeHtml(product.sku)}">Edit</button>
           <button type="button" class="text-button danger delete-product" data-sku="${escapeHtml(product.sku)}">Delete</button>
         </span>
@@ -636,11 +669,11 @@ function renderSalesTable() {
   sales.forEach(sale => {
     html += `
       <div class="table-row" data-invoice="${escapeHtml(sale.invoiceNumber)}">
-        <span>${escapeHtml(sale.invoiceNumber)}</span>
-        <span>${escapeHtml(sale.customer)}</span>
-        <span>${escapeHtml(sale.date)}</span>
-        <span>${formatCurrency(sale.total)}</span>
-        <span class="chip ${sale.status === 'Paid' ? 'success' : sale.status === 'Pending' ? 'warning' : 'danger'}">${sale.status}</span>
+        <span data-label="Invoice">${escapeHtml(sale.invoiceNumber)}</span>
+        <span data-label="Customer">${escapeHtml(sale.customer)}</span>
+        <span data-label="Date">${escapeHtml(sale.date)}</span>
+        <span data-label="Total">${formatCurrency(sale.total)}</span>
+        <span data-label="Status" class="chip ${sale.status === 'Paid' ? 'success' : sale.status === 'Pending' ? 'warning' : 'danger'}">${sale.status}</span>
       </div>
     `;
   });
@@ -1123,19 +1156,59 @@ function initSidebarNav() {
 
 initSidebarNav();
 
-// Sidebar toggle (collapse / expand)
+// Mobile nav drawer. Injects the ☰ toggle into any page's topbar that's
+// missing one (so every page gets working mobile navigation without
+// hand-editing markup everywhere), then drives the sidebar as an
+// off-canvas drawer below the 1024px breakpoint - see .sidebar-open /
+// .sidebar-backdrop in styles.css. Above 1024px these classes are inert
+// (the sidebar is a normal fixed column there).
+function ensureMobileNavToggle() {
+  const topbarLeft = document.querySelector('.topbar-left');
+  if (!topbarLeft || topbarLeft.querySelector('.mobile-nav-toggle')) return;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-button outline mobile-nav-toggle';
+  button.setAttribute('aria-label', 'Toggle navigation menu');
+  button.textContent = '☰';
+  topbarLeft.insertBefore(button, topbarLeft.firstChild);
+}
+
+ensureMobileNavToggle();
+
+function closeSidebar() {
+  const shell = document.querySelector('.app-shell');
+  if (shell) shell.classList.remove('sidebar-open');
+}
+
 function toggleSidebar() {
   const shell = document.querySelector('.app-shell');
   if (!shell) return;
-  shell.classList.toggle('sidebar-collapsed');
+  shell.classList.toggle('sidebar-open');
 }
 
-const menuToggles = document.querySelectorAll('.icon-button.outline');
-if (menuToggles) {
-  menuToggles.forEach(btn => {
-    btn.addEventListener('click', () => {
-      toggleSidebar();
-    });
+const appShellForNav = document.querySelector('.app-shell');
+if (appShellForNav) {
+  let sidebarBackdrop = appShellForNav.querySelector('.sidebar-backdrop');
+  if (!sidebarBackdrop) {
+    sidebarBackdrop = document.createElement('div');
+    sidebarBackdrop.className = 'sidebar-backdrop';
+    appShellForNav.appendChild(sidebarBackdrop);
+  }
+  sidebarBackdrop.addEventListener('click', closeSidebar);
+
+  document.querySelectorAll('.mobile-nav-toggle').forEach(btn => {
+    btn.addEventListener('click', toggleSidebar);
+  });
+
+  // Closing the drawer after picking a destination keeps it from staying
+  // open when the next page loads.
+  document.querySelectorAll('.sidebar-nav a').forEach(link => {
+    link.addEventListener('click', closeSidebar);
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeSidebar();
   });
 }
 
@@ -1267,20 +1340,25 @@ if (profilePill) {
 }
 
 if (loginForm) {
-  loginForm.addEventListener('submit', event => {
+  loginForm.addEventListener('submit', async event => {
     event.preventDefault();
     const username = document.getElementById('username')?.value.trim();
     const password = document.getElementById('password')?.value || '';
 
-    if (username === 'admin' && password === 'admin123') {
-      setCurrentUser({ name: 'Admin User', username });
-      window.location.href = 'index.html';
-      return;
+    if (loginError) {
+      loginError.style.display = 'none';
     }
 
-    if (loginError) {
-      loginError.textContent = 'Invalid username or password';
-      loginError.style.display = 'block';
+    try {
+      const result = await requestBackend('auth', 'POST', { action: 'login', username, password });
+      clearAllTenantData(); // wipe any stale cache from a previous tenant's session before writing the new one
+      setCurrentUser(result.user);
+      window.location.href = 'index.html';
+    } catch (error) {
+      if (loginError) {
+        loginError.textContent = 'Invalid username or password';
+        loginError.style.display = 'block';
+      }
     }
   });
 }
@@ -1466,12 +1544,12 @@ function renderManageListsItems(activeName) {
     html += `<div class="table-row empty-state"><span class="empty-message">No items yet. Add one below.</span></div>`;
   } else {
     items.forEach(item => {
-      const extraCells = definition.fields.map(field => `<span>${escapeHtml(item[field.key] || '')}</span>`).join('');
+      const extraCells = definition.fields.map(field => `<span data-label="${escapeHtml(field.label)}">${escapeHtml(item[field.key] || '')}</span>`).join('');
       html += `
         <div class="table-row" data-id="${escapeHtml(item.id)}">
-          <span>${escapeHtml(item.name)}</span>
+          <span data-label="Name">${escapeHtml(item.name)}</span>
           ${extraCells}
-          <span class="row-actions">
+          <span data-label="Actions" class="row-actions">
             <button type="button" class="text-button rename-list-item" data-id="${escapeHtml(item.id)}">Rename</button>
             <button type="button" class="text-button danger delete-list-item" data-id="${escapeHtml(item.id)}">Delete</button>
           </span>

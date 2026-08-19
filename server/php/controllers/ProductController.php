@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 
+use App\Framework\Auth;
 use App\Framework\Request;
 use App\Framework\Response;
 use App\Models\ProductModel;
@@ -9,7 +10,7 @@ class ProductController
 {
     public function index(Request $request, Response $response)
     {
-        $products = ProductModel::loadAll();
+        $products = ProductModel::loadAll(Auth::tenantId());
         $response->json($products);
     }
 
@@ -20,7 +21,7 @@ class ProductController
             $response->json(['error' => 'sku and name are required'], 400);
         }
 
-        $product = ProductModel::create($payload);
+        $product = ProductModel::create(Auth::tenantId(), $payload);
         $response->json($product, 201);
     }
 
@@ -31,7 +32,7 @@ class ProductController
             $response->json(['error' => 'missing id'], 400);
         }
 
-        $updated = ProductModel::update($id, $request->body);
+        $updated = ProductModel::update(Auth::tenantId(), $id, $request->body);
         if (!$updated) {
             $response->json(['error' => 'product not found'], 404);
         }
@@ -46,7 +47,7 @@ class ProductController
             $response->json(['error' => 'missing id'], 400);
         }
 
-        ProductModel::delete($id);
+        ProductModel::delete(Auth::tenantId(), $id);
         $response->json(['ok' => true]);
     }
 }

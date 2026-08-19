@@ -25,22 +25,23 @@ class ListModel
         ];
     }
 
-    public static function loadAll($listName)
+    public static function loadAll($tenantId, $listName)
     {
         $stmt = Database::connection()->prepare(
-            'SELECT * FROM custom_lists WHERE list_name = ? ORDER BY id ASC'
+            'SELECT * FROM custom_lists WHERE list_name = ? AND tenant_id = ? ORDER BY id ASC'
         );
-        $stmt->execute([$listName]);
+        $stmt->execute([$listName, $tenantId]);
         return array_map([self::class, 'mapRow'], $stmt->fetchAll());
     }
 
-    public static function create($listName, array $payload)
+    public static function create($tenantId, $listName, array $payload)
     {
         $db = Database::connection();
         $stmt = $db->prepare(
-            'INSERT INTO custom_lists (list_name, name, label, type) VALUES (:listName, :name, :label, :type)'
+            'INSERT INTO custom_lists (tenant_id, list_name, name, label, type) VALUES (:tenantId, :listName, :name, :label, :type)'
         );
         $stmt->execute([
+            ':tenantId' => $tenantId,
             ':listName' => $listName,
             ':name' => $payload['name'],
             ':label' => $payload['label'] ?? null,
@@ -48,17 +49,17 @@ class ListModel
         ]);
 
         $id = $db->lastInsertId();
-        $stmt = $db->prepare('SELECT * FROM custom_lists WHERE id = ?');
-        $stmt->execute([$id]);
+        $stmt = $db->prepare('SELECT * FROM custom_lists WHERE id = ? AND tenant_id = ?');
+        $stmt->execute([$id, $tenantId]);
         return self::mapRow($stmt->fetch());
     }
 
-    public static function update($listName, $id, array $payload)
+    public static function update($tenantId, $listName, $id, array $payload)
     {
         $db = Database::connection();
 
         $fields = [];
-        $params = [':id' => $id, ':listName' => $listName];
+        $params = [':id' => $id, ':listName' => $listName, ':tenantId' => $tenantId];
         foreach (['name', 'label', 'type'] as $field) {
             if (array_key_exists($field, $payload)) {
                 $fields[] = "$field = :$field";
@@ -67,20 +68,20 @@ class ListModel
         }
 
         if (!empty($fields)) {
-            $sql = 'UPDATE custom_lists SET ' . implode(', ', $fields) . ' WHERE id = :id AND list_name = :listName';
+            $sql = 'UPDATE custom_lists SET ' . implode(', ', $fields) . ' WHERE id = :id AND list_name = :listName AND tenant_id = :tenantId';
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
         }
 
-        $stmt = $db->prepare('SELECT * FROM custom_lists WHERE id = ? AND list_name = ?');
-        $stmt->execute([$id, $listName]);
+        $stmt = $db->prepare('SELECT * FROM custom_lists WHERE id = ? AND list_name = ? AND tenant_id = ?');
+        $stmt->execute([$id, $listName, $tenantId]);
         $row = $stmt->fetch();
         return $row ? self::mapRow($row) : null;
     }
 
-    public static function delete($listName, $id)
+    public static function delete($tenantId, $listName, $id)
     {
-        $stmt = Database::connection()->prepare('DELETE FROM custom_lists WHERE id = ? AND list_name = ?');
-        return $stmt->execute([$id, $listName]);
+        $stmt = Database::connection()->prepare('DELETE FROM custom_lists WHERE id = ? AND list_name = ? AND tenant_id = ?');
+        return $stmt->execute([$id, $listName, $tenantId]);
     }
 }

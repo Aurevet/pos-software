@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 
+use App\Framework\Auth;
 use App\Framework\Request;
 use App\Framework\Response;
 use App\Models\ListModel;
@@ -19,7 +20,7 @@ class ListController
     public function index(Request $request, Response $response)
     {
         $name = $this->resolveListName($request, $response);
-        $response->json(ListModel::loadAll($name));
+        $response->json(ListModel::loadAll(Auth::tenantId(), $name));
     }
 
     public function store(Request $request, Response $response)
@@ -30,7 +31,7 @@ class ListController
             $response->json(['error' => 'name is required'], 400);
         }
 
-        $item = ListModel::create($name, $payload);
+        $item = ListModel::create(Auth::tenantId(), $name, $payload);
         $response->json($item, 201);
     }
 
@@ -42,7 +43,7 @@ class ListController
             $response->json(['error' => 'missing id'], 400);
         }
 
-        $updated = ListModel::update($name, $id, $request->body);
+        $updated = ListModel::update(Auth::tenantId(), $name, $id, $request->body);
         if (!$updated) {
             $response->json(['error' => 'item not found'], 404);
         }
@@ -58,7 +59,7 @@ class ListController
             $response->json(['error' => 'missing id'], 400);
         }
 
-        ListModel::delete($name, $id);
+        ListModel::delete(Auth::tenantId(), $name, $id);
         $response->json(['ok' => true]);
     }
 }

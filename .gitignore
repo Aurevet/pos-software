@@ -1,0 +1,6 @@
+# Local-only backend config (real DB credentials for a deployment)
+server/php/config.local.php
+
+# OS/editor cruft
+.DS_Store
+Thumbs.db

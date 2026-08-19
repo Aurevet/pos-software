@@ -34,18 +34,20 @@ class SaleModel
         ];
     }
 
-    public static function loadAll()
+    public static function loadAll($tenantId)
     {
         $db = Database::connection();
-        $sales = $db->query('SELECT * FROM sales ORDER BY created_at DESC, id DESC')->fetchAll();
+        $stmt = $db->prepare('SELECT * FROM sales WHERE tenant_id = ? ORDER BY created_at DESC, id DESC');
+        $stmt->execute([$tenantId]);
+        $sales = $stmt->fetchAll();
         if (empty($sales)) {
             return [];
         }
 
         $ids = array_column($sales, 'id');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $itemsStmt = $db->prepare("SELECT * FROM sale_items WHERE sale_id IN ($placeholders)");
-        $itemsStmt->execute($ids);
+        $itemsStmt = $db->prepare("SELECT * FROM sale_items WHERE sale_id IN ($placeholders) AND tenant_id = ?");
+        $itemsStmt->execute(array_merge($ids, [$tenantId]));
 
         $itemsBySale = [];
         foreach ($itemsStmt->fetchAll() as $itemRow) {
@@ -57,7 +59,7 @@ class SaleModel
         }, $sales);
     }
 
-    public static function create(array $payload)
+    public static function create($tenantId, array $payload)
     {
         $db = Database::connection();
         $db->beginTransaction();
@@ -66,10 +68,11 @@ class SaleModel
             $invoiceNumber = $payload['invoiceNumber'] ?? ('INV-' . strtoupper(uniqid()));
 
             $stmt = $db->prepare(
-                'INSERT INTO sales (invoice_number, customer, sale_date, subtotal, discount, tax, total, status, payment_method)
-                 VALUES (:invoiceNumber, :customer, :saleDate, :subtotal, :discount, :tax, :total, :status, :paymentMethod)'
+                'INSERT INTO sales (tenant_id, invoice_number, customer, sale_date, subtotal, discount, tax, total, status, payment_method)
+                 VALUES (:tenantId, :invoiceNumber, :customer, :saleDate, :subtotal, :discount, :tax, :total, :status, :paymentMethod)'
             );
             $stmt->execute([
+                ':tenantId' => $tenantId,
                 ':invoiceNumber' => $invoiceNumber,
                 ':customer' => $payload['customer'] ?? 'Walk-in Customer',
                 ':saleDate' => $payload['date'] ?? date('M j'),
@@ -83,13 +86,14 @@ class SaleModel
             $saleId = $db->lastInsertId();
 
             $itemStmt = $db->prepare(
-                'INSERT INTO sale_items (sale_id, sku, name, quantity, price, total)
-                 VALUES (:saleId, :sku, :name, :quantity, :price, :total)'
+                'INSERT INTO sale_items (tenant_id, sale_id, sku, name, quantity, price, total)
+                 VALUES (:tenantId, :saleId, :sku, :name, :quantity, :price, :total)'
             );
             foreach (($payload['items'] ?? []) as $item) {
                 $quantity = $item['quantity'] ?? 1;
                 $price = $item['price'] ?? 0;
                 $itemStmt->execute([
+                    ':tenantId' => $tenantId,
                     ':saleId' => $saleId,
                     ':sku' => $item['sku'] ?? '',
                     ':name' => $item['name'] ?? '',
@@ -105,12 +109,12 @@ class SaleModel
             throw $e;
         }
 
-        $stmt = $db->prepare('SELECT * FROM sales WHERE id = ?');
-        $stmt->execute([$saleId]);
+        $stmt = $db->prepare('SELECT * FROM sales WHERE id = ? AND tenant_id = ?');
+        $stmt->execute([$saleId, $tenantId]);
         $saleRow = $stmt->fetch();
 
-        $itemsStmt = $db->prepare('SELECT * FROM sale_items WHERE sale_id = ?');
-        $itemsStmt->execute([$saleId]);
+        $itemsStmt = $db->prepare('SELECT * FROM sale_items WHERE sale_id = ? AND tenant_id = ?');
+        $itemsStmt->execute([$saleId, $tenantId]);
         $items = array_map([self::class, 'mapItemRow'], $itemsStmt->fetchAll());
 
         return self::mapRow($saleRow, $items);
