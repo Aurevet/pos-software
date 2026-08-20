@@ -706,6 +706,16 @@ button {
   text-align: center;
 }
 
+.auth-note a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-note a:hover {
+  text-decoration: underline;
+}
+
 .dark-mode {
   color-scheme: dark;
   background: #0f172a;

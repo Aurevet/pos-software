@@ -17,6 +17,8 @@ switch ($request->method) {
         $action = $request->body['action'] ?? 'login';
         if ($action === 'login') {
             $controller->login($request, $response);
+        } elseif ($action === 'register') {
+            $controller->register($request, $response);
         } elseif ($action === 'logout') {
             $controller->logout($request, $response);
         } else {

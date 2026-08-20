@@ -4,7 +4,7 @@ const SALES_KEY = 'simplepos_sales';
 const API_BASE = 'http://localhost:8000/api';
 const AUTH_KEY = 'simplepos_auth';
 const AUTH_USER_KEY = 'simplepos_user';
-const PUBLIC_PAGES = ['login.html'];
+const PUBLIC_PAGES = ['login.html', 'register.html'];
 
 // Wipes every cached data key so a different tenant's data can never surface
 // on a shared browser, even for the instant before a fresh backend sync
@@ -495,6 +495,8 @@ const addSelectedButton = document.getElementById('addSelectedToBill');
 const selectedCount = document.getElementById('selectedCount');
 const loginForm = document.getElementById('loginForm');
 const loginError = document.getElementById('loginError');
+const registerForm = document.getElementById('registerForm');
+const registerError = document.getElementById('registerError');
 const profilePill = document.querySelector('.profile-pill');
 
 const cart = {};
@@ -1358,6 +1360,49 @@ if (loginForm) {
       if (loginError) {
         loginError.textContent = 'Invalid username or password';
         loginError.style.display = 'block';
+      }
+    }
+  });
+}
+
+if (registerForm) {
+  registerForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const businessName = document.getElementById('businessName')?.value.trim();
+    const displayName = document.getElementById('displayName')?.value.trim();
+    const username = document.getElementById('username')?.value.trim();
+    const password = document.getElementById('password')?.value || '';
+    const confirmPassword = document.getElementById('confirmPassword')?.value || '';
+
+    if (registerError) {
+      registerError.style.display = 'none';
+    }
+
+    if (password !== confirmPassword) {
+      if (registerError) {
+        registerError.textContent = 'Passwords do not match';
+        registerError.style.display = 'block';
+      }
+      return;
+    }
+
+    try {
+      const result = await requestBackend('auth', 'POST', {
+        action: 'register',
+        businessName,
+        displayName,
+        username,
+        password,
+      });
+      clearAllTenantData(); // wipe any stale cache before writing the new tenant's session
+      setCurrentUser(result.user);
+      window.location.href = 'index.html';
+    } catch (error) {
+      if (registerError) {
+        registerError.textContent = error.message.includes('already taken')
+          ? `Username '${username}' is already taken`
+          : 'Could not create account. Please check your details and try again.';
+        registerError.style.display = 'block';
       }
     }
   });

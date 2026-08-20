@@ -46,7 +46,9 @@ class UserModel
         $stmt->execute([$userId]);
     }
 
-    // Used only by the provisioning CLI (server/php/scripts/create_tenant.php).
+    // Used by public self-registration (AuthController::register), the admin
+    // panel (AdminTenantController::store), and the provisioning CLI
+    // (server/php/scripts/create_tenant.php).
     public static function create($tenantId, array $payload)
     {
         $stmt = Database::connection()->prepare(

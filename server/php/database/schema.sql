@@ -44,9 +44,10 @@ CREATE TABLE IF NOT EXISTS platform_admins (
 -- ===== USERS (login accounts; each belongs to exactly one tenant) =====
 -- username is GLOBALLY unique (not per-tenant) because the login form has
 -- no tenant-selector step -- the username alone must resolve to a tenant.
--- Provisioned by the operator, either through the admin panel
--- (admin/index.html) or the server/php/scripts/create_tenant.php CLI --
--- never via a public signup endpoint.
+-- Created either by a customer through public self-registration
+-- (register.html -> AuthController::register), by the operator through the
+-- admin panel (admin/index.html), or via the
+-- server/php/scripts/create_tenant.php CLI.
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   tenant_id INT NOT NULL,
