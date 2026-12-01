@@ -1,121 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>simplepos - Admin Panel</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../styles.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">S</div>
-          <div>
-            <p class="brand-title">simplepos</p>
-            <p class="brand-subtitle">Admin Panel</p>
-          </div>
-        </div>
-
-        <nav class="sidebar-nav">
-          <a class="nav-item" href="index.html"><span>Tenants</span></a>
-        </nav>
-
-        <div class="sidebar-footer card-glass">
-          <p class="sidebar-footer-title">Operator access</p>
-          <p class="sidebar-footer-text">This panel manages every tenant's login. Not visible to tenants.</p>
-        </div>
-      </aside>
-
-      <div class="main-panel">
-        <header class="topbar card-glass">
-          <div class="topbar-left">
-            <h1>Tenants</h1>
-          </div>
-
-          <div class="topbar-right">
-            <span id="adminName" class="status-pill"></span>
-            <button class="secondary-button outline" id="adminLogoutButton" type="button">Log out</button>
-          </div>
-        </header>
-
-        <section class="data-panel card-glass">
-          <div class="table-header">
-            <div>
-              <p class="section-label">Provision a new customer</p>
-              <h2>Create tenant + login</h2>
-            </div>
-          </div>
-
-          <form id="createTenantForm" class="auth-form">
-            <div class="settings-grid">
-              <div class="form-group">
-                <label for="tenantName">Business name</label>
-                <input id="tenantName" type="text" required />
-              </div>
-              <div class="form-group">
-                <label for="tenantRegion">Region</label>
-                <input id="tenantRegion" type="text" placeholder="e.g. US, UK, IN" />
-              </div>
-              <div class="form-group">
-                <label for="tenantTimezone">Timezone</label>
-                <input id="tenantTimezone" type="text" placeholder="e.g. America/New_York" />
-              </div>
-              <div class="form-group">
-                <label for="tenantCurrency">Currency</label>
-                <input id="tenantCurrency" type="text" placeholder="e.g. USD" />
-              </div>
-              <div class="form-group">
-                <label for="tenantUsername">Login username</label>
-                <input id="tenantUsername" type="text" required autocomplete="off" />
-              </div>
-              <div class="form-group">
-                <label for="tenantDisplayName">Contact name</label>
-                <input id="tenantDisplayName" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="tenantPassword">Login password</label>
-                <input id="tenantPassword" type="password" required autocomplete="new-password" minlength="8" />
-              </div>
-            </div>
-
-            <div id="createTenantMessage" class="form-message error" style="display: none;"></div>
-
-            <button type="submit" class="primary-button" style="width: 100%;">Create tenant</button>
-          </form>
-        </section>
-
-        <section class="data-panel card-glass">
-          <div class="table-header">
-            <div>
-              <p class="section-label">All customers</p>
-              <h2>Tenant list</h2>
-            </div>
-          </div>
-
-          <div id="tenantsListMessage" class="form-message error" style="display: none;"></div>
-
-          <div class="data-table">
-            <div class="table-row header">
-              <span>Business</span>
-              <span>Region</span>
-              <span>Login username(s)</span>
-              <span>Status</span>
-              <span>Created</span>
-              <span>Action</span>
-            </div>
-            <div id="tenantsTableBody"></div>
-          </div>
-        </section>
-      </div>
-    </div>
-
-    <script src="admin.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Operator admin · simplepos</title>
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400..700&display=swap">
+  <link rel="stylesheet" href="../assets/css/app.css">
+  <script>try{var t=JSON.parse(localStorage.getItem('sp.theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-admin-page="index">
+  <div class="page-loading"><span class="spinner" aria-label="Loading"></span></div>
+  <script src="../assets/js/core.js"></script>
+  <script src="admin.js"></script>
+</body>
 </html>

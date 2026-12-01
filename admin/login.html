@@ -1,62 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>simplepos - Admin</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../styles.css" />
-  </head>
-  <body>
-    <div class="auth-shell">
-      <div class="auth-card card-glass">
-        <div class="auth-brand">
-          <div class="brand-mark auth-mark">S</div>
-          <div>
-            <p class="brand-title">simplepos</p>
-            <p class="brand-subtitle">Admin Panel</p>
-          </div>
-        </div>
-
-        <div class="auth-header">
-          <h1 id="adminFormTitle">Admin sign in</h1>
-          <p id="adminFormSubtitle">Sign in to manage tenants.</p>
-        </div>
-
-        <form id="adminLoginForm" class="auth-form">
-          <div class="form-group">
-            <label for="adminUsername">Username</label>
-            <input id="adminUsername" name="username" type="text" required autocomplete="username" />
-          </div>
-
-          <div class="form-group" id="displayNameGroup" style="display: none;">
-            <label for="adminDisplayName">Your name</label>
-            <input id="adminDisplayName" name="displayName" type="text" autocomplete="name" />
-          </div>
-
-          <div class="form-group">
-            <label for="adminPassword">Password</label>
-            <input id="adminPassword" name="password" type="password" required autocomplete="current-password" />
-          </div>
-
-          <div class="form-group" id="confirmPasswordGroup" style="display: none;">
-            <label for="adminConfirmPassword">Confirm password</label>
-            <input id="adminConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" />
-          </div>
-
-          <div id="adminFormMessage" class="form-message error" style="display: none; margin-bottom: 12px;"></div>
-
-          <button type="submit" id="adminSubmitButton" class="primary-button" style="width: 100%;">Sign in</button>
-          <p class="auth-note">This is the operator admin panel, separate from tenant logins.</p>
-        </form>
-      </div>
-    </div>
-
-    <script src="admin.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Operator admin · simplepos</title>
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400..700&display=swap">
+  <link rel="stylesheet" href="../assets/css/app.css">
+  <script>try{var t=JSON.parse(localStorage.getItem('sp.theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-admin-page="login">
+  <div class="page-loading"><span class="spinner" aria-label="Loading"></span></div>
+  <script src="../assets/js/core.js"></script>
+  <script src="admin.js"></script>
+</body>
 </html>

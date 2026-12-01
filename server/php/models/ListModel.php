@@ -5,9 +5,7 @@ use App\Framework\Database;
 
 class ListModel
 {
-    // Whitelist of manageable list names. Add an entry here (and a matching
-    // entry in LIST_DEFINITIONS in scripts.js) to make a new customizable
-    // department (e.g. taxRates, discountTypes).
+    // Whitelist of manageable list names.
     const KNOWN_LISTS = ['categories', 'tables', 'paymentMethods', 'units'];
 
     public static function isKnown($name)
@@ -22,30 +20,54 @@ class ListModel
             'name' => $row['name'],
             'label' => $row['label'],
             'type' => $row['type'],
+            'color' => $row['color'],
+            'sortOrder' => (int) $row['sort_order'],
         ];
     }
 
     public static function loadAll($tenantId, $listName)
     {
         $stmt = Database::connection()->prepare(
-            'SELECT * FROM custom_lists WHERE list_name = ? AND tenant_id = ? ORDER BY id ASC'
+            'SELECT * FROM custom_lists WHERE list_name = ? AND tenant_id = ? ORDER BY sort_order ASC, id ASC'
         );
         $stmt->execute([$listName, $tenantId]);
         return array_map([self::class, 'mapRow'], $stmt->fetchAll());
     }
 
+    public static function loadEverything($tenantId)
+    {
+        $stmt = Database::connection()->prepare('SELECT * FROM custom_lists WHERE tenant_id = ? ORDER BY sort_order ASC, id ASC');
+        $stmt->execute([$tenantId]);
+        $lists = array_fill_keys(self::KNOWN_LISTS, []);
+        foreach ($stmt->fetchAll() as $row) {
+            if (isset($lists[$row['list_name']])) {
+                $lists[$row['list_name']][] = self::mapRow($row);
+            }
+        }
+        return $lists;
+    }
+
+    public static function exists($tenantId, $listName, $name, $exceptId = 0)
+    {
+        $stmt = Database::connection()->prepare('SELECT id FROM custom_lists WHERE tenant_id = ? AND list_name = ? AND name = ? AND id <> ?');
+        $stmt->execute([$tenantId, $listName, $name, (int) $exceptId]);
+        return (bool) $stmt->fetch();
+    }
+
     public static function create($tenantId, $listName, array $payload)
     {
         $db = Database::connection();
+        $max = $db->prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 FROM custom_lists WHERE tenant_id = ? AND list_name = ?');
+        $max->execute([$tenantId, $listName]);
+
         $stmt = $db->prepare(
-            'INSERT INTO custom_lists (tenant_id, list_name, name, label, type) VALUES (:tenantId, :listName, :name, :label, :type)'
+            'INSERT INTO custom_lists (tenant_id, list_name, name, label, type, color, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
-            ':tenantId' => $tenantId,
-            ':listName' => $listName,
-            ':name' => $payload['name'],
-            ':label' => $payload['label'] ?? null,
-            ':type' => $payload['type'] ?? null,
+            $tenantId, $listName, trim($payload['name']),
+            isset($payload['label']) ? trim($payload['label']) : null,
+            $payload['type'] ?? null, $payload['color'] ?? null, (int) $max->fetchColumn(),
         ]);
 
         $id = $db->lastInsertId();
@@ -57,20 +79,18 @@ class ListModel
     public static function update($tenantId, $listName, $id, array $payload)
     {
         $db = Database::connection();
-
         $fields = [];
-        $params = [':id' => $id, ':listName' => $listName, ':tenantId' => $tenantId];
-        foreach (['name', 'label', 'type'] as $field) {
-            if (array_key_exists($field, $payload)) {
-                $fields[] = "$field = :$field";
-                $params[":$field"] = $payload[$field];
+        $params = [];
+        foreach (['name' => 'name', 'label' => 'label', 'type' => 'type', 'color' => 'color', 'sortOrder' => 'sort_order'] as $key => $column) {
+            if (array_key_exists($key, $payload)) {
+                $fields[] = "$column = ?";
+                $params[] = $payload[$key];
             }
         }
-
-        if (!empty($fields)) {
-            $sql = 'UPDATE custom_lists SET ' . implode(', ', $fields) . ' WHERE id = :id AND list_name = :listName AND tenant_id = :tenantId';
-            $stmt = $db->prepare($sql);
-            $stmt->execute($params);
+        if ($fields) {
+            array_push($params, $id, $listName, $tenantId);
+            $db->prepare('UPDATE custom_lists SET ' . implode(', ', $fields) . ' WHERE id = ? AND list_name = ? AND tenant_id = ?')
+                ->execute($params);
         }
 
         $stmt = $db->prepare('SELECT * FROM custom_lists WHERE id = ? AND list_name = ? AND tenant_id = ?');

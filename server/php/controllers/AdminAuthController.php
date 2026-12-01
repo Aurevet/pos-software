@@ -49,6 +49,7 @@ class AdminAuthController
 
         $admin = AdminAuth::attempt($username, $password);
         if (!$admin) {
+            usleep(600000); // slow down password guessing
             $response->json(['error' => 'Invalid username or password'], 401);
         }
 

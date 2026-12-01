@@ -1,149 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>simplepos - Inventory</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">S</div>
-          <div>
-            <p class="brand-title">simplepos</p>
-            <p class="brand-subtitle">Restaurant & Hotel POS</p>
-          </div>
-        </div>
-
-        <nav class="sidebar-nav">
-          <a class="nav-item" href="index.html" data-nav="index.html"><span>Dashboard</span></a>
-          <a class="nav-item" href="pos-billing.html" data-nav="pos-billing.html"><span>POS Billing</span></a>
-          <a class="nav-item" href="products.html" data-nav="products.html"><span>Products</span></a>
-          <a class="nav-item" href="inventory.html" data-nav="inventory.html"><span>Inventory</span></a>
-          <a class="nav-item" href="sales.html" data-nav="sales.html"><span>Sales</span></a>
-          <a class="nav-item" href="customers.html" data-nav="customers.html"><span>Customers</span></a>
-          <a class="nav-item" href="reports.html" data-nav="reports.html"><span>Reports</span></a>
-          <div class="nav-group" data-nav-group="settings">
-            <button type="button" class="nav-item nav-group-toggle">
-              <span>Settings</span>
-              <span class="nav-caret">▾</span>
-            </button>
-            <div class="nav-submenu">
-              <a class="nav-subitem" href="settings.html" data-nav="settings.html"><span>General</span></a>
-              <a class="nav-subitem" href="settings-business.html" data-nav="settings-business.html"><span>Business Info</span></a>
-              <a class="nav-subitem" href="settings-billing.html" data-nav="settings-billing.html"><span>Billing Settings</span></a>
-              <a class="nav-subitem" href="settings-roles.html" data-nav="settings-roles.html"><span>User Roles</span></a>
-              <a class="nav-subitem" href="settings-integrations.html" data-nav="settings-integrations.html"><span>Integrations</span></a>
-              <a class="nav-subitem" href="audit-logs.html" data-nav="audit-logs.html"><span>Audit Logs</span></a>
-              <a class="nav-subitem" href="manage-lists.html" data-nav="manage-lists.html"><span>Manage Lists</span></a>
-            </div>
-          </div>
-        </nav>
-
-        <div class="sidebar-footer card-glass">
-          <p class="sidebar-footer-title">Inventory Tools</p>
-          <p class="sidebar-footer-text">Track stock movement and warehouse flow in one place.</p>
-        </div>
-      </aside>
-
-      <div class="main-panel">
-        <header class="topbar card-glass">
-          <div class="topbar-left">
-            <h1>Inventory Management</h1>
-          </div>
-
-          <div class="topbar-right">
-            <button class="icon-button" id="helpButton">Help</button>
-            <div class="profile-pill">
-              <span>AM</span>
-              <span>Alex Meyer</span>
-            </div>
-          </div>
-        </header>
-
-        <section class="kpi-grid">
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Total Stock</p>
-            </div>
-            <h2>9,240 units</h2>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Out of Stock</p>
-              <span class="chip danger">3 SKUs</span>
-            </div>
-            <h2>3 items</h2>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Low Stock</p>
-              <span class="chip warning">14 SKUs</span>
-            </div>
-            <h2>14 alerts</h2>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Stock Value</p>
-            </div>
-            <h2>$72,600</h2>
-          </article>
-        </section>
-
-        <section class="data-panel card-glass">
-          <div class="table-header">
-            <div>
-              <p class="section-label">Warehouse movement</p>
-              <h2>Recent transfers</h2>
-            </div>
-            <input class="table-search" type="search" placeholder="Search transfer log" />
-          </div>
-
-          <div class="data-table">
-            <div class="table-row header">
-              <span>Date</span>
-              <span>Item</span>
-              <span>From</span>
-              <span>To</span>
-              <span>Qty</span>
-              <span>Status</span>
-            </div>
-            <div class="table-row">
-              <span data-label="Date">Jun 1</span>
-              <span data-label="Item">Smart Scale</span>
-              <span data-label="From">Warehouse A</span>
-              <span data-label="To">Store 3</span>
-              <span data-label="Qty">18</span>
-              <span data-label="Status" class="chip success">Complete</span>
-            </div>
-            <div class="table-row">
-              <span data-label="Date">May 30</span>
-              <span data-label="Item">Organic Oil</span>
-              <span data-label="From">Vendor</span>
-              <span data-label="To">Warehouse B</span>
-              <span data-label="Qty">60</span>
-              <span data-label="Status" class="chip neutral">Received</span>
-            </div>
-            <div class="table-row">
-              <span data-label="Date">May 29</span>
-              <span data-label="Item">Silver Watch</span>
-              <span data-label="From">Store 2</span>
-              <span data-label="To">Store 1</span>
-              <span data-label="Qty">4</span>
-              <span data-label="Status" class="chip warning">Pending</span>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-    <script src="scripts.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Inventory · simplepos</title>
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400..700&display=swap">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script>try{var t=JSON.parse(localStorage.getItem('sp.theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+  <div class="page-loading"><span class="spinner" aria-label="Loading"></span></div>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/pages/inventory.js"></script>
+</body>
 </html>

@@ -1,154 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>simplepos - Restaurant POS Dashboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div class="app-shell restaurant-shell">
-      <aside class="sidebar restaurant-sidebar">
-        <div class="brand">
-          <div class="brand-mark">S</div>
-          <div>
-            <p class="brand-title">simplepos</p>
-            <p class="brand-subtitle">Restaurant & Hotel POS</p>
-          </div>
-        </div>
-
-        <nav class="sidebar-nav">
-          <a class="nav-item" href="index.html" data-nav="index.html"><span>Dashboard</span></a>
-          <a class="nav-item" href="pos-billing.html" data-nav="pos-billing.html"><span>POS Billing</span></a>
-          <a class="nav-item" href="products.html" data-nav="products.html"><span>Products</span></a>
-          <a class="nav-item" href="inventory.html" data-nav="inventory.html"><span>Inventory</span></a>
-          <a class="nav-item" href="sales.html" data-nav="sales.html"><span>Sales</span></a>
-          <a class="nav-item" href="customers.html" data-nav="customers.html"><span>Customers</span></a>
-          <a class="nav-item" href="reports.html" data-nav="reports.html"><span>Reports</span></a>
-          <div class="nav-group" data-nav-group="settings">
-            <button type="button" class="nav-item nav-group-toggle">
-              <span>Settings</span>
-              <span class="nav-caret">▾</span>
-            </button>
-            <div class="nav-submenu">
-              <a class="nav-subitem" href="settings.html" data-nav="settings.html"><span>General</span></a>
-              <a class="nav-subitem" href="settings-business.html" data-nav="settings-business.html"><span>Business Info</span></a>
-              <a class="nav-subitem" href="settings-billing.html" data-nav="settings-billing.html"><span>Billing Settings</span></a>
-              <a class="nav-subitem" href="settings-roles.html" data-nav="settings-roles.html"><span>User Roles</span></a>
-              <a class="nav-subitem" href="settings-integrations.html" data-nav="settings-integrations.html"><span>Integrations</span></a>
-              <a class="nav-subitem" href="audit-logs.html" data-nav="audit-logs.html"><span>Audit Logs</span></a>
-              <a class="nav-subitem" href="manage-lists.html" data-nav="manage-lists.html"><span>Manage Lists</span></a>
-            </div>
-          </div>
-        </nav>
-
-        <div class="sidebar-footer card-glass">
-          <p class="sidebar-footer-title">Table Management</p>
-          <p class="sidebar-footer-text">Open orders, table status and quick delivery workflow.</p>
-        </div>
-      </aside>
-
-      <div class="main-panel restaurant-panel">
-        <header class="topbar card-glass restaurant-topbar">
-          <div class="topbar-left">
-            <h1>Restaurant POS</h1>
-          </div>
-          <div class="topbar-right restaurant-actions">
-            <button class="icon-button" id="helpButton">Help</button>
-            <button class="icon-button" id="refreshButton">⟳</button>
-            <button class="icon-button" id="settingsButton">⚙</button>
-            <div class="profile-pill">
-              <span>SP</span>
-            </div>
-          </div>
-        </header>
-
-        <section class="card-glass">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <p class="section-label">Sales</p>
-                  <h2 id="totalSalesAmount">$0.00</h2>
-                </div>
-                <div class="kpi-meta">Total sales</div>
-              </div>
-              <p class="kpi-meta">Overall sales across all registers</p>
-            </div>
-
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <p class="section-label">Today</p>
-                  <h2 id="totalBillsToday">0</h2>
-                </div>
-                <div class="kpi-meta">Bills today</div>
-              </div>
-              <p class="kpi-meta">Quick count of invoices for today</p>
-            </div>
-
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <p class="section-label">Yesterday</p>
-                  <h2 id="totalBillsYesterday">0</h2>
-                </div>
-                <div class="kpi-meta">Bills yesterday</div>
-              </div>
-              <p class="kpi-meta">Billing summary for yesterday</p>
-            </div>
-
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <p class="section-label">Customers</p>
-                  <h2 id="newCustomersCount">0</h2>
-                </div>
-                <div class="kpi-meta">New customers</div>
-              </div>
-              <p class="kpi-meta">Unique customers from recent sales</p>
-            </div>
-          </div>
-
-          <div style="margin-top:18px; display:grid; grid-template-columns: 1fr 360px; gap:18px;">
-            <div class="card-glass" style="padding:18px;">
-              <h3 style="margin:0 0 8px;">Recent activity</h3>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
-                <div style="display:flex; gap:8px;">
-                  <button class="secondary-button outline" id="dashboardFilterToday">Today</button>
-                  <button class="secondary-button outline" id="dashboardFilterYesterday">Yesterday</button>
-                  <button class="secondary-button outline" id="dashboardFilterAll">All</button>
-                </div>
-                <div style="display:flex; gap:8px; align-items:center;">
-                  <label style="color:var(--muted); font-weight:700; font-size:12px;">Sort</label>
-                  <select id="dashboardSort" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border);">
-                    <option value="newest">Newest</option>
-                    <option value="amount_desc">Amount (High → Low)</option>
-                    <option value="amount_asc">Amount (Low → High)</option>
-                  </select>
-                </div>
-              </div>
-              <div id="recentSalesList" style="margin-top:12px; display:grid; gap:8px; max-height:320px; overflow:auto;"></div>
-            </div>
-
-            <div class="card-glass" style="padding:18px;">
-              <h3 style="margin:0 0 8px;">Payment Summary</h3>
-              <div style="margin-top:12px; display:grid; gap:8px;">
-                <div style="display:flex; justify-content:space-between;"><strong>Cash</strong><span id="paymentCash">$0.00</span></div>
-                <div style="display:flex; justify-content:space-between;"><strong>Card</strong><span id="paymentCard">$0.00</span></div>
-                <div style="display:flex; justify-content:space-between;"><strong>Other</strong><span id="paymentOther">$0.00</span></div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-    <script src="scripts.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Dashboard · simplepos</title>
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400..700&display=swap">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script>try{var t=JSON.parse(localStorage.getItem('sp.theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+  <div class="page-loading"><span class="spinner" aria-label="Loading"></span></div>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/pages/dashboard.js"></script>
+</body>
 </html>

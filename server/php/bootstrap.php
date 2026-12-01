@@ -1,75 +1,116 @@
 <?php
-require_once __DIR__ . '/lib/Request.php';
-require_once __DIR__ . '/lib/Response.php';
-require_once __DIR__ . '/lib/Database.php';
-require_once __DIR__ . '/lib/Auth.php';
-require_once __DIR__ . '/lib/AdminAuth.php';
-require_once __DIR__ . '/models/ProductModel.php';
-require_once __DIR__ . '/models/SaleModel.php';
-require_once __DIR__ . '/models/ListModel.php';
-require_once __DIR__ . '/models/UserModel.php';
-require_once __DIR__ . '/models/TenantModel.php';
-require_once __DIR__ . '/models/PlatformAdminModel.php';
-require_once __DIR__ . '/controllers/ProductController.php';
-require_once __DIR__ . '/controllers/SalesController.php';
-require_once __DIR__ . '/controllers/ListController.php';
-require_once __DIR__ . '/controllers/AuthController.php';
-require_once __DIR__ . '/controllers/AdminAuthController.php';
-require_once __DIR__ . '/controllers/AdminTenantController.php';
+// Shared setup for every API endpoint: autoloading, CORS, JSON error
+// handling, session boot, and a tiny router.
+
+foreach (['lib', 'models', 'controllers'] as $dir) {
+    foreach (glob(__DIR__ . "/$dir/*.php") as $file) {
+        require_once $file;
+    }
+}
 
 use App\Framework\Auth;
 use App\Framework\AdminAuth;
+use App\Framework\Request;
+use App\Framework\Response;
 
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 
-// A wildcard origin can't be combined with credentialed (cookie-based)
-// requests, so only echo back the origin if it's explicitly allowlisted in
-// config.php / config.local.php.
+// Same-origin deployments (frontend and API on one host) need no CORS. For
+// split deployments, only allowlisted origins may make credentialed calls.
 $config = require __DIR__ . '/config.php';
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (in_array($origin, $config['allowed_origins'] ?? [], true)) {
+if ($origin !== '' && in_array($origin, $config['allowed_origins'] ?? [], true)) {
     header("Access-Control-Allow-Origin: $origin");
     header('Vary: Origin');
+    header('Access-Control-Allow-Credentials: true');
+    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Accept');
 }
-header('Access-Control-Allow-Credentials: true');
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Accept');
 
-// Surface DB/connection errors as JSON instead of a raw PHP error page, so the
-// frontend's fetch() can parse the response instead of failing on invalid JSON.
-set_exception_handler(function ($exception) {
-    http_response_code(500);
-    header('Content-Type: application/json');
-    echo json_encode(['error' => $exception->getMessage()]);
+set_exception_handler(function ($e) {
+    $status = 500;
+    $message = 'Something went wrong on the server. Please try again.';
+    if ($e instanceof InvalidArgumentException) {
+        $status = 400;
+        $message = $e->getMessage();
+    } elseif ($e instanceof PDOException && ($e->errorInfo[1] ?? 0) == 1062) {
+        $status = 409;
+        $message = 'That value already exists.';
+    } elseif ($e instanceof PDOException && ($e->errorInfo[1] ?? 0) == 2002) {
+        $message = 'Cannot reach the database. Is MySQL/MariaDB running?';
+    } else {
+        error_log('[simplepos] ' . $e);
+    }
+    http_response_code($status);
+    echo json_encode(['error' => $message]);
     exit;
 });
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
-// The admin panel (admin/*.html) is a completely separate auth domain from
-// tenant users -- its own session/cookie (AdminAuth), never the tenant Auth
-// session -- so only one of the two boots per request, based on which
-// endpoint is being called.
 $scriptName = basename($_SERVER['SCRIPT_FILENAME'] ?? '');
-$adminEndpoints = ['admin-auth.php', 'admin-tenants.php'];
-
-if (in_array($scriptName, $adminEndpoints, true)) {
+if (in_array($scriptName, ['admin-auth.php', 'admin-tenants.php'], true)) {
     AdminAuth::boot();
-    // admin-auth.php handles setup/login while logged out by design; every
-    // other admin endpoint requires an admin session.
     if ($scriptName !== 'admin-auth.php') {
         AdminAuth::requireAuth();
     }
 } else {
     Auth::boot();
-    // Every tenant resource endpoint requires a logged-in session except
-    // auth.php itself (login must be reachable while logged out; logout/me
-    // are safe to call either way and check the session internally).
-    $publicTenantEndpoints = ['auth.php'];
-    if (!in_array($scriptName, $publicTenantEndpoints, true)) {
+    if (!in_array($scriptName, ['auth.php'], true)) {
         Auth::requireAuth();
     }
+}
+
+// ---- helpers used by api/*.php ----
+
+function request()
+{
+    static $request = null;
+    return $request ?: ($request = Request::capture());
+}
+
+function respond($data, $status = 200)
+{
+    (new Response())->json($data, $status);
+}
+
+function fail($message, $status = 400)
+{
+    respond(['error' => $message], $status);
+}
+
+function q($key, $default = null)
+{
+    $value = request()->query[$key] ?? $default;
+    return is_string($value) ? trim($value) : $value;
+}
+
+function body()
+{
+    return request()->body;
+}
+
+function currentUser()
+{
+    return Auth::user();
+}
+
+// Dispatches to the handler for the current HTTP method.
+function route(array $handlers)
+{
+    $method = request()->method;
+    if (!isset($handlers[$method])) {
+        fail('Method not allowed', 405);
+    }
+    $handlers[$method]();
+}
+
+function validDate($value)
+{
+    return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value);
 }

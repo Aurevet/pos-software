@@ -1,102 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>simplepos - Reports</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">S</div>
-          <div>
-            <p class="brand-title">simplepos</p>
-            <p class="brand-subtitle">Restaurant & Hotel POS</p>
-          </div>
-        </div>
-
-        <nav class="sidebar-nav">
-          <a class="nav-item" href="index.html" data-nav="index.html"><span>Dashboard</span></a>
-          <a class="nav-item" href="pos-billing.html" data-nav="pos-billing.html"><span>POS Billing</span></a>
-          <a class="nav-item" href="products.html" data-nav="products.html"><span>Products</span></a>
-          <a class="nav-item" href="inventory.html" data-nav="inventory.html"><span>Inventory</span></a>
-          <a class="nav-item" href="sales.html" data-nav="sales.html"><span>Sales</span></a>
-          <a class="nav-item" href="customers.html" data-nav="customers.html"><span>Customers</span></a>
-          <a class="nav-item" href="reports.html" data-nav="reports.html"><span>Reports</span></a>
-          <div class="nav-group" data-nav-group="settings">
-            <button type="button" class="nav-item nav-group-toggle">
-              <span>Settings</span>
-              <span class="nav-caret">▾</span>
-            </button>
-            <div class="nav-submenu">
-              <a class="nav-subitem" href="settings.html" data-nav="settings.html"><span>General</span></a>
-              <a class="nav-subitem" href="settings-business.html" data-nav="settings-business.html"><span>Business Info</span></a>
-              <a class="nav-subitem" href="settings-billing.html" data-nav="settings-billing.html"><span>Billing Settings</span></a>
-              <a class="nav-subitem" href="settings-roles.html" data-nav="settings-roles.html"><span>User Roles</span></a>
-              <a class="nav-subitem" href="settings-integrations.html" data-nav="settings-integrations.html"><span>Integrations</span></a>
-              <a class="nav-subitem" href="audit-logs.html" data-nav="audit-logs.html"><span>Audit Logs</span></a>
-              <a class="nav-subitem" href="manage-lists.html" data-nav="manage-lists.html"><span>Manage Lists</span></a>
-            </div>
-          </div>
-        </nav>
-
-        <div class="sidebar-footer card-glass">
-          <p class="sidebar-footer-title">BI Insights</p>
-          <p class="sidebar-footer-text">Export reports, filter by branch, and compare performance.</p>
-        </div>
-      </aside>
-
-      <div class="main-panel">
-        <header class="topbar card-glass">
-          <div class="topbar-left">
-            <h1>Reports</h1>
-          </div>
-
-          <div class="topbar-right">
-            <button class="icon-button" id="helpButton">Help</button>
-            <div class="profile-pill">
-              <span>AM</span>
-              <span>Alex Meyer</span>
-            </div>
-          </div>
-        </header>
-
-        <section class="kpi-grid">
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Sales Report</p>
-            </div>
-            <h2>Monthly trend</h2>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Inventory Report</p>
-            </div>
-            <h2>Stock value</h2>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Tax Report</p>
-            </div>
-            <h2>GST summary</h2>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-header">
-              <p>Customer Report</p>
-            </div>
-            <h2>Top segments</h2>
-          </article>
-        </section>
-      </div>
-    </div>
-    <script src="scripts.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Reports · simplepos</title>
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400..700&display=swap">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script>try{var t=JSON.parse(localStorage.getItem('sp.theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+  <div class="page-loading"><span class="spinner" aria-label="Loading"></span></div>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/pages/reports.js"></script>
+</body>
 </html>

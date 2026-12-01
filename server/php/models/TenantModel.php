@@ -5,6 +5,34 @@ use App\Framework\Database;
 
 class TenantModel
 {
+    const DEFAULT_LISTS = [
+        'categories' => [
+            ['name' => 'general', 'label' => 'General', 'color' => '#0F766E'],
+        ],
+        'tables' => [
+            ['name' => 'Table 1', 'label' => 'Main', 'type' => 'table'],
+            ['name' => 'Table 2', 'label' => 'Main', 'type' => 'table'],
+            ['name' => 'Table 3', 'label' => 'Main', 'type' => 'table'],
+            ['name' => 'Table 4', 'label' => 'Main', 'type' => 'table'],
+            ['name' => 'Table 5', 'label' => 'Main', 'type' => 'table'],
+            ['name' => 'Table 6', 'label' => 'Main', 'type' => 'table'],
+        ],
+        'paymentMethods' => [
+            ['name' => 'Cash'],
+            ['name' => 'Card'],
+            ['name' => 'UPI'],
+        ],
+        'units' => [
+            ['name' => 'piece', 'label' => 'Piece'],
+            ['name' => 'kg', 'label' => 'Kilogram'],
+            ['name' => 'g', 'label' => 'Gram'],
+            ['name' => 'liter', 'label' => 'Liter'],
+            ['name' => 'ml', 'label' => 'Millilitre'],
+            ['name' => 'pack', 'label' => 'Pack'],
+            ['name' => 'box', 'label' => 'Box'],
+        ],
+    ];
+
     private static function mapRow($row)
     {
         return [
@@ -18,8 +46,7 @@ class TenantModel
         ];
     }
 
-    // For the admin panel's tenant list -- every tenant plus its user
-    // accounts, in one call.
+    // For the operator's admin panel: every tenant plus its user accounts.
     public static function loadAllWithUsers()
     {
         $db = Database::connection();
@@ -31,7 +58,7 @@ class TenantModel
         $ids = array_column($tenants, 'id');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $usersStmt = $db->prepare(
-            "SELECT id, tenant_id, username, display_name, role, last_login_at
+            "SELECT id, tenant_id, username, display_name, role, active, last_login_at
              FROM users WHERE tenant_id IN ($placeholders) ORDER BY id ASC"
         );
         $usersStmt->execute($ids);
@@ -43,6 +70,7 @@ class TenantModel
                 'username' => $row['username'],
                 'displayName' => $row['display_name'],
                 'role' => $row['role'],
+                'active' => (bool) $row['active'],
                 'lastLoginAt' => $row['last_login_at'],
             ];
         }
@@ -62,20 +90,69 @@ class TenantModel
         return $row ? self::mapRow($row) : null;
     }
 
+    // Creates a tenant with its settings row and starter lists (payment
+    // methods, units, tables, a category) so a brand-new business can bill
+    // straight away.
     public static function create(array $payload)
     {
-        $stmt = Database::connection()->prepare(
+        $db = Database::connection();
+        $timezone = $payload['timezone'] ?? 'UTC';
+        if (!in_array($timezone, \DateTimeZone::listIdentifiers(), true)) {
+            $timezone = 'UTC';
+        }
+        $currency = strtoupper(trim($payload['currency'] ?? 'USD')) ?: 'USD';
+
+        $stmt = $db->prepare(
             'INSERT INTO tenants (name, region, timezone, currency, status)
              VALUES (:name, :region, :timezone, :currency, "active")'
         );
         $stmt->execute([
             ':name' => $payload['name'],
             ':region' => $payload['region'] ?? '',
-            ':timezone' => $payload['timezone'] ?? 'UTC',
-            ':currency' => $payload['currency'] ?? 'USD',
+            ':timezone' => $timezone,
+            ':currency' => $currency,
+        ]);
+        $tenantId = (int) $db->lastInsertId();
+
+        SettingsModel::update($tenantId, [
+            'businessName' => $payload['name'],
+            'currency' => $currency,
+            'timezone' => $timezone,
+            'locale' => $payload['locale'] ?? self::guessLocale($currency),
+            'taxLabel' => self::guessTaxLabel($currency),
         ]);
 
-        return (int) Database::connection()->lastInsertId();
+        $insert = $db->prepare(
+            'INSERT INTO custom_lists (tenant_id, list_name, name, label, type, color, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach (self::DEFAULT_LISTS as $listName => $items) {
+            foreach ($items as $i => $item) {
+                $insert->execute([
+                    $tenantId, $listName, $item['name'], $item['label'] ?? null,
+                    $item['type'] ?? null, $item['color'] ?? null, $i,
+                ]);
+            }
+        }
+
+        return $tenantId;
+    }
+
+    public static function guessLocale($currency)
+    {
+        $map = ['INR' => 'en-IN', 'USD' => 'en-US', 'GBP' => 'en-GB', 'EUR' => 'en-IE', 'AED' => 'en-AE', 'AUD' => 'en-AU', 'CAD' => 'en-CA', 'SGD' => 'en-SG'];
+        return $map[$currency] ?? 'en-US';
+    }
+
+    public static function guessTaxLabel($currency)
+    {
+        if (in_array($currency, ['INR', 'AUD', 'NZD', 'SGD', 'CAD', 'MYR'], true)) {
+            return 'GST';
+        }
+        if (in_array($currency, ['GBP', 'EUR', 'AED', 'SAR', 'ZAR', 'KES', 'NGN', 'BHD', 'OMR'], true)) {
+            return 'VAT';
+        }
+        return $currency === 'USD' ? 'Sales tax' : 'Tax';
     }
 
     public static function setStatus($id, $status)

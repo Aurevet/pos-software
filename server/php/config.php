@@ -20,6 +20,10 @@ return [
     'username' => 'root',
     'password' => '',
     'charset' => 'utf8mb4',
+    // Cloud MySQL (TiDB Cloud, Aiven, …) needs TLS: point 'ssl_ca' at a CA
+    // bundle file, e.g. 'C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt'
+    // on Windows or '/etc/ssl/certs/ca-certificates.crt' on Linux.
+    'ssl_ca' => '',
     // Origins allowed to make credentialed (cookie-based) requests to this
     // API. Must be exact matches (scheme + host + port) — add every origin
     // the frontend is actually served from.

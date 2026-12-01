@@ -1,254 +1,182 @@
-// Admin panel (operator-only, separate from the tenant-facing POS app and
-// its scripts.js). Talks to the same PHP backend but uses admin-auth.php /
-// admin-tenants.php, which run under a completely separate session cookie
-// (AdminAuth, not Auth) - see server/php/bootstrap.php.
-const ADMIN_API_BASE = 'http://localhost:8000/api';
+/* simplepos — operator admin panel (the SaaS owner's console).
+   Uses admin-auth.php / admin-tenants.php, which run under a separate
+   session cookie from tenant logins (see server/php/lib/AdminAuth.php). */
+(async function () {
+  'use strict';
+  const { esc, icon } = App;
+  const page = document.body.dataset.adminPage;
 
-async function adminRequest(endpoint, method = 'GET', body = null, queryParams = {}) {
-  const url = new URL(`${ADMIN_API_BASE}/${endpoint}.php`);
-  Object.entries(queryParams).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      url.searchParams.set(key, String(value));
-    }
-  });
-
-  const options = {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-  };
-  if (body !== null) {
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(url.toString(), options);
-  let data = null;
+  let status = { admin: null, needsSetup: false };
   try {
-    data = await response.json();
-  } catch (error) {
-    data = null;
+    status = await App.api('admin-auth');
+  } catch (e) {
+    /* show the form; submitting will report the problem */
   }
 
-  if (!response.ok) {
-    throw new Error((data && data.error) || `Request failed: ${response.status}`);
-  }
-
-  return data;
-}
-
-function showMessage(el, text, isError = true) {
-  if (!el) return;
-  el.textContent = text;
-  el.className = `form-message ${isError ? 'error' : 'success'}`;
-  el.style.display = 'block';
-}
-
-function hideMessage(el) {
-  if (!el) return;
-  el.style.display = 'none';
-}
-
-function escapeHtml(value) {
-  const div = document.createElement('div');
-  div.textContent = value == null ? '' : String(value);
-  return div.innerHTML;
-}
-
-// ===== login.html: combined one-time-setup / sign-in page =====
-const adminLoginForm = document.getElementById('adminLoginForm');
-if (adminLoginForm) {
-  initAdminLoginPage();
-}
-
-async function initAdminLoginPage() {
-  const formTitle = document.getElementById('adminFormTitle');
-  const formSubtitle = document.getElementById('adminFormSubtitle');
-  const displayNameGroup = document.getElementById('displayNameGroup');
-  const confirmGroup = document.getElementById('confirmPasswordGroup');
-  const submitButton = document.getElementById('adminSubmitButton');
-  const message = document.getElementById('adminFormMessage');
-
-  let mode = 'login';
-
-  try {
-    const status = await adminRequest('admin-auth', 'GET');
-    if (status.admin) {
-      window.location.href = 'index.html';
-      return;
-    }
-    mode = status.needsSetup ? 'setup' : 'login';
-  } catch (error) {
-    // Backend unreachable - fall through with the login form; submitting
-    // will surface a clear error instead of leaving the page blank.
-  }
-
-  if (mode === 'setup') {
-    formTitle.textContent = 'Create your admin account';
-    formSubtitle.textContent = 'Runs once. This form disables itself after the first admin account exists.';
-    displayNameGroup.style.display = 'grid';
-    confirmGroup.style.display = 'grid';
-    submitButton.textContent = 'Create admin account';
-  }
-
-  adminLoginForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    hideMessage(message);
-
-    const username = document.getElementById('adminUsername')?.value.trim();
-    const password = document.getElementById('adminPassword')?.value || '';
-
-    if (mode === 'setup') {
-      const confirmPassword = document.getElementById('adminConfirmPassword')?.value || '';
-      const displayName = document.getElementById('adminDisplayName')?.value.trim();
-
-      if (password.length < 8) {
-        showMessage(message, 'Password must be at least 8 characters.');
-        return;
+  // ------------------------------------------------------------ sign in / first-time setup
+  if (page === 'login') {
+    if (status.admin) return location.replace('index.html');
+    const setup = status.needsSetup;
+    document.body.innerHTML = `
+      <div class="auth" style="grid-template-columns:1fr">
+        <section class="auth-form-side" style="background:var(--bg)">
+          <form class="auth-card card card-pad" id="f" style="padding:32px">
+            <div class="brand" style="padding:0"><div class="brand-mark">s</div><div class="brand-text"><div class="brand-name" style="color:var(--ink)">simplepos</div><div class="brand-sub">Operator console</div></div></div>
+            <div><h1>${setup ? 'Create the operator account' : 'Operator sign in'}</h1>
+              <p class="sub">${setup ? 'This runs once. After the first operator exists, this form is disabled.' : 'Manage every business using this installation.'}</p></div>
+            <div class="stack" style="gap:14px">
+              ${setup ? '<div class="field"><label>Your name</label><input class="input" name="displayName" autocomplete="name"></div>' : ''}
+              <div class="field"><label>Username</label><input class="input" name="username" autocomplete="username" required autofocus></div>
+              <div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="${setup ? 'new-password' : 'current-password'}" required></div>
+              ${setup ? '<div class="field"><label>Confirm password</label><input class="input" name="confirm" type="password" autocomplete="new-password" required></div>' : ''}
+              <div class="form-error hidden"></div>
+              <button class="btn btn-primary btn-lg btn-block" type="submit">${setup ? 'Create operator account' : 'Sign in'}</button>
+            </div>
+            <p class="muted small">This console is separate from shop logins. Shop staff sign in at <a href="../login.html">the POS</a>.</p>
+          </form>
+        </section>
+      </div>`;
+    const f = App.$('#f');
+    const err = App.$('.form-error');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const d = App.formData(f);
+      const problem = setup && d.password.length < 8 ? 'Password must be at least 8 characters.' : setup && d.password !== d.confirm ? 'Passwords do not match.' : '';
+      if (problem) {
+        err.textContent = problem;
+        return err.classList.remove('hidden');
       }
-      if (password !== confirmPassword) {
-        showMessage(message, 'Passwords do not match.');
-        return;
-      }
-
       try {
-        await adminRequest('admin-auth', 'POST', { action: 'setup', username, password, displayName });
-        window.location.href = 'index.html';
-      } catch (error) {
-        showMessage(message, error.message);
+        await App.busy(f.querySelector('[type=submit]'), () => App.api('admin-auth', { method: 'POST', body: { action: setup ? 'setup' : 'login', ...d } }));
+        location.replace('index.html');
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.classList.remove('hidden');
       }
-      return;
-    }
+    });
+    return;
+  }
 
+  // ------------------------------------------------------------ tenant console
+  if (!status.admin) return location.replace('login.html');
+  document.body.innerHTML = `
+    <div class="app" style="grid-template-columns:1fr">
+      <div class="main">
+        <header class="topbar">
+          <div class="brand" style="padding:0;min-height:0"><div class="brand-mark" style="width:32px;height:32px;font-size:15px">s</div><div class="brand-text"><div class="brand-name" style="color:var(--ink)">simplepos</div><div class="brand-sub">Operator console</div></div></div>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost btn-icon btn-sm" id="theme" title="Toggle dark mode">${icon('moon', 'icon-sm')}</button>
+          <span class="badge">${esc(status.admin.name || status.admin.username)}</span>
+          <button class="btn btn-sm" id="logout">${icon('logout', 'icon-sm')}Sign out</button>
+        </header>
+        <div class="content" style="margin:0 auto">
+          <div class="page-head"><div><h1>Businesses</h1><p>Every tenant on this installation, with their staff logins.</p></div>
+            <button class="btn btn-primary" id="add">${icon('plus', 'icon-sm')}New business</button></div>
+          <div class="grid grid-4" id="stats"></div>
+          <div class="card">
+            <div class="toolbar"><div class="input-wrap">${icon('search')}<input class="input" id="q" type="search" placeholder="Search businesses or usernames"></div></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th>Business</th><th>Region</th><th>Logins</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  let tenants = [];
+  let query = '';
+  const load = async () => {
     try {
-      await adminRequest('admin-auth', 'POST', { action: 'login', username, password });
-      window.location.href = 'index.html';
-    } catch (error) {
-      showMessage(message, 'Invalid username or password.');
+      tenants = await App.api('admin-tenants');
+      render();
+    } catch (e) {
+      App.error(e);
+    }
+  };
+  function render() {
+    const active = tenants.filter((t) => t.status === 'active').length;
+    App.$('#stats').innerHTML = [
+      ['Businesses', tenants.length, 'store'],
+      ['Active', active, 'check'],
+      ['Suspended', tenants.length - active, 'pause'],
+      ['Staff logins', tenants.reduce((n, t) => n + t.users.length, 0), 'users'],
+    ]
+      .map(([l, v, i]) => `<div class="card stat"><div class="stat-label">${icon(i, 'icon-sm')}${l}</div><div class="stat-value">${v}</div></div>`)
+      .join('');
+    const q = query.toLowerCase();
+    const list = tenants.filter((t) => !q || t.name.toLowerCase().includes(q) || t.users.some((u) => u.username.toLowerCase().includes(q)));
+    App.$('#rows').innerHTML = list.length
+      ? list
+          .map(
+            (t) => `<tr>
+        <td><div class="cell-main"><span class="monogram">${esc(App.initials(t.name))}</span><div><b>${esc(t.name)}</b><small>#${t.id} · ${esc(t.currency)} · ${esc(t.timezone)}</small></div></div></td>
+        <td>${esc(t.region || '—')}</td>
+        <td class="small">${t.users.map((u) => `<span class="mono">${esc(u.username)}</span> <span class="muted">(${esc(u.role)}${u.active ? '' : ', disabled'})</span>`).join('<br>') || '—'}</td>
+        <td>${t.status === 'active' ? '<span class="badge badge-success"><span class="dot"></span>Active</span>' : '<span class="badge badge-danger"><span class="dot"></span>Suspended</span>'}</td>
+        <td>${App.date(t.createdAt)}</td>
+        <td class="r"><button class="btn btn-sm ${t.status === 'active' ? 'btn-danger-ghost' : ''}" data-toggle="${t.id}">${t.status === 'active' ? 'Suspend' : 'Reactivate'}</button></td></tr>`
+          )
+          .join('')
+      : `<tr><td colspan="6"><div class="empty">${icon('store')}<h3>No businesses yet</h3><p>Create one, or let shops sign up from the POS register page.</p></div></td></tr>`;
+  }
+
+  App.$('#rows').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-toggle]');
+    if (!b) return;
+    const t = tenants.find((x) => x.id === b.dataset.toggle);
+    const suspend = t.status === 'active';
+    if (suspend && !(await App.confirm({ title: `Suspend ${esc(t.name)}?`, message: 'Their staff can no longer sign in. Data is kept and you can reactivate any time.', confirmText: 'Suspend', danger: true }))) return;
+    try {
+      await App.api('admin-tenants', { method: 'PUT', query: { id: t.id }, body: { status: suspend ? 'suspended' : 'active' } });
+      App.toast(`${t.name} ${suspend ? 'suspended' : 'reactivated'}`);
+      load();
+    } catch (ex) {
+      App.error(ex);
     }
   });
-}
-
-// ===== index.html: tenant dashboard =====
-const tenantsTableBody = document.getElementById('tenantsTableBody');
-if (tenantsTableBody) {
-  initAdminDashboard();
-}
-
-async function initAdminDashboard() {
-  try {
-    const status = await adminRequest('admin-auth', 'GET');
-    if (!status.admin) {
-      window.location.href = 'login.html';
-      return;
-    }
-    const nameEl = document.getElementById('adminName');
-    if (nameEl) nameEl.textContent = status.admin.name || status.admin.username;
-  } catch (error) {
-    window.location.href = 'login.html';
-    return;
-  }
-
-  const logoutButton = document.getElementById('adminLogoutButton');
-  if (logoutButton) {
-    logoutButton.addEventListener('click', async () => {
-      try {
-        await adminRequest('admin-auth', 'POST', { action: 'logout' });
-      } catch (error) {
-        // Ignore - redirect regardless.
-      }
-      window.location.href = 'login.html';
-    });
-  }
-
-  const createForm = document.getElementById('createTenantForm');
-  const createMessage = document.getElementById('createTenantMessage');
-  if (createForm) {
-    createForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      hideMessage(createMessage);
-
-      const payload = {
-        name: document.getElementById('tenantName')?.value.trim(),
-        region: document.getElementById('tenantRegion')?.value.trim(),
-        timezone: document.getElementById('tenantTimezone')?.value.trim() || 'UTC',
-        currency: document.getElementById('tenantCurrency')?.value.trim() || 'USD',
-        username: document.getElementById('tenantUsername')?.value.trim(),
-        password: document.getElementById('tenantPassword')?.value || '',
-        displayName: document.getElementById('tenantDisplayName')?.value.trim(),
-      };
-
-      try {
-        await adminRequest('admin-tenants', 'POST', payload);
-        createForm.reset();
-        showMessage(createMessage, `Tenant "${payload.name}" created. Hand the username/password to the customer securely.`, false);
-        await loadTenants();
-      } catch (error) {
-        showMessage(createMessage, error.message);
-      }
-    });
-  }
-
-  await loadTenants();
-}
-
-async function loadTenants() {
-  const listMessage = document.getElementById('tenantsListMessage');
-  hideMessage(listMessage);
-  try {
-    const tenants = await adminRequest('admin-tenants', 'GET');
-    renderTenants(tenants);
-  } catch (error) {
-    showMessage(listMessage, error.message);
-  }
-}
-
-function renderTenants(tenants) {
-  tenantsTableBody.innerHTML = '';
-
-  if (!tenants.length) {
-    const empty = document.createElement('p');
-    empty.className = 'auth-note';
-    empty.textContent = 'No tenants yet. Create one above.';
-    tenantsTableBody.appendChild(empty);
-    return;
-  }
-
-  tenants.forEach(tenant => {
-    const row = document.createElement('div');
-    row.className = 'table-row';
-
-    const usersLabel = tenant.users.length ? tenant.users.map(u => u.username).join(', ') : '—';
-    const isActive = tenant.status === 'active';
-
-    row.innerHTML = `
-      <span>${escapeHtml(tenant.name)}</span>
-      <span>${escapeHtml(tenant.region || '—')}</span>
-      <span>${escapeHtml(usersLabel)}</span>
-      <span><span class="status-pill${isActive ? '' : ' suspended'}">${escapeHtml(tenant.status)}</span></span>
-      <span>${escapeHtml((tenant.createdAt || '').slice(0, 10))}</span>
-      <span class="tenant-actions"></span>
-    `;
-
-    const actionCell = row.querySelector('.tenant-actions');
-    const toggleButton = document.createElement('button');
-    toggleButton.type = 'button';
-    toggleButton.className = 'secondary-button outline';
-    toggleButton.textContent = isActive ? 'Suspend' : 'Activate';
-    toggleButton.addEventListener('click', async () => {
-      const nextStatus = isActive ? 'suspended' : 'active';
-      toggleButton.disabled = true;
-      const listMessage = document.getElementById('tenantsListMessage');
-      hideMessage(listMessage);
-      try {
-        await adminRequest('admin-tenants', 'PUT', { status: nextStatus }, { id: tenant.id });
-        await loadTenants();
-      } catch (error) {
-        toggleButton.disabled = false;
-        showMessage(listMessage, error.message);
-      }
-    });
-    actionCell.appendChild(toggleButton);
-
-    tenantsTableBody.appendChild(row);
+  App.$('#q').addEventListener('input', (e) => {
+    query = e.target.value.trim();
+    render();
   });
-}
+  App.$('#theme').addEventListener('click', () => App.toggleTheme());
+  App.$('#logout').addEventListener('click', async () => {
+    try {
+      await App.api('admin-auth', { method: 'POST', body: { action: 'logout' } });
+    } catch (e) {}
+    location.replace('login.html');
+  });
+  App.$('#add').addEventListener('click', () => {
+    let zones = ['UTC'];
+    try {
+      zones = Intl.supportedValuesOf('timeZone');
+    } catch (e) {}
+    const m = App.modal({
+      title: 'New business',
+      subtitle: 'Creates the business with starter settings and its owner login.',
+      body: `<form id="tf" class="stack" autocomplete="off">
+        <div class="form-grid">
+          <div class="field span-2"><label>Business name</label><input class="input" name="name" required></div>
+          <div class="field"><label>Currency</label><input class="input mono" name="currency" value="INR" maxlength="3"></div>
+          <div class="field"><label>Time zone</label><select class="select" name="timezone">${zones.map((z) => `<option ${z === 'Asia/Kolkata' ? 'selected' : ''}>${z}</option>`).join('')}</select></div>
+          <div class="field"><label>Region</label><input class="input" name="region" placeholder="e.g. IN, US"></div>
+          <div class="field"><label>Owner's name</label><input class="input" name="displayName"></div>
+          <div class="field"><label>Owner username</label><input class="input mono" name="username" required></div>
+          <div class="field"><label>Owner password</label><input class="input" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+        </div><div class="form-error hidden"></div></form>`,
+      footer: '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit" form="tf">Create business</button>',
+    });
+    m.$('#tf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const d = App.formData(e.target);
+        await App.busy(m.$('[type=submit]'), () => App.api('admin-tenants', { method: 'POST', body: d }));
+        m.close();
+        App.toast(`${d.name} created — share the login securely`);
+        load();
+      } catch (ex) {
+        const err = m.$('.form-error');
+        err.textContent = ex.message;
+        err.classList.remove('hidden');
+      }
+    });
+  });
+  load();
+})();
