@@ -1,45 +1,37 @@
 @echo off
 rem ---------------------------------------------------------------------------
 rem  simplepos - start the POS on this Windows PC
-rem  1. starts MariaDB/MySQL if it is installed locally and not already running
-rem  2. serves the app at http://localhost:8080 and opens it in the browser
-rem  Close this window to stop the POS server.
+rem  Needs Node.js 18+ (https://nodejs.org). First run installs dependencies.
+rem  Uses DATABASE_URL from .env if present (e.g. Neon), otherwise a local
+rem  embedded database in the .data folder.
+rem  Close this window to stop the POS.
 rem ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
 
-rem ---- find PHP -------------------------------------------------------------
-set "PHP=php"
-where php >nul 2>nul
-if not errorlevel 1 goto :php_ok
-if exist "C:\xampp\php\php.exe" set "PHP=C:\xampp\php\php.exe" & goto :php_ok
-for /d %%D in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\PHP.PHP.*") do if exist "%%D\php.exe" set "PHP=%%D\php.exe"
-if not "%PHP%"=="php" goto :php_ok
-echo PHP was not found. Install PHP 8.1 or newer (e.g. "winget install PHP.PHP.8.3") and try again.
+where node >nul 2>nul
+if not errorlevel 1 goto :node_ok
+echo Node.js was not found. Install it from https://nodejs.org (LTS) and try again.
 pause
 exit /b 1
-:php_ok
+:node_ok
 
-rem ---- start the database if needed ------------------------------------------
-netstat -an | find ":3306 " | find "LISTENING" >nul
-if not errorlevel 1 goto :db_ok
-set "MYSQLD="
-for /d %%D in ("C:\Program Files\MariaDB*") do if exist "%%D\bin\mysqld.exe" set "MYSQLD=%%D\bin\mysqld.exe" & set "MYINI=%%D\data\my.ini"
-if defined MYSQLD goto :start_db
-if exist "C:\xampp\mysql\bin\mysqld.exe" set "MYSQLD=C:\xampp\mysql\bin\mysqld.exe" & set "MYINI=C:\xampp\mysql\bin\my.ini"
-if defined MYSQLD goto :start_db
-echo Could not find MySQL/MariaDB. Start your database server, then press any key.
+if exist "node_modules\pg" goto :deps_ok
+echo Installing dependencies (first run only)...
+call npm install --no-audit --no-fund
+if errorlevel 1 (
+  echo npm install failed.
+  pause
+  exit /b 1
+)
+:deps_ok
+
+if exist ".data\pglite" goto :run
+if exist ".env" goto :run
+echo Creating a local database with demo data...
+call node scripts\seed-demo.js
+
+:run
+start "" "http://127.0.0.1:8080/login.html"
+node dev-server.js
 pause
-goto :db_ok
-:start_db
-echo Starting database...
-start "simplepos database" /min "%MYSQLD%" --defaults-file="%MYINI%"
-timeout /t 4 /nobreak >nul
-:db_ok
-
-echo.
-echo  simplepos is running at http://localhost:8080
-echo  Keep this window open while you use the POS.
-echo.
-start "" "http://localhost:8080/login.html"
-"%PHP%" -S localhost:8080

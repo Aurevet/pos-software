@@ -57,7 +57,7 @@
   }
   window.addEventListener('beforeunload', () => {
     for (const [key, snap] of pending) {
-      const url = new URL('orders.php', App.API_BASE);
+      const url = new URL('orders', App.API_BASE);
       url.searchParams.set('key', key);
       fetch(url, {
         method: snap.empty ? 'DELETE' : 'PUT',

@@ -1,6 +1,6 @@
 # simplepos
 
-A complete point-of-sale system for cafés, restaurants and retail shops. It runs in the browser on any PC, tablet or laptop, and needs only PHP and MySQL/MariaDB.
+A complete point-of-sale system for cafés, restaurants and retail shops. It runs in the browser on any PC, tablet or laptop, and deploys to **Vercel** with a **Neon Postgres** database. Both have free tiers.
 
 ## What it does
 
@@ -32,25 +32,31 @@ A complete point-of-sale system for cafés, restaurants and retail shops. It run
 
 **Multi-business (SaaS)**
 - One installation can serve many businesses. Every record is isolated by business on the server.
-- Businesses can sign up themselves, or the operator can create them from the console at `/admin`.
+- Businesses can sign up themselves at `/register.html`, or the operator can create them from the console at `/admin`.
 
-## Quick start (Windows)
+## Deploy on Vercel + Neon
 
-1. Install PHP 8.1+ and MariaDB (or MySQL):
-   ```
-   winget install PHP.PHP.8.3
-   winget install MariaDB.Server
-   ```
-   XAMPP or Laragon work too.
-2. Enable the MySQL driver. In PHP's folder, copy `php.ini-development` to `php.ini`, then remove the `;` in front of `extension_dir = "ext"`, `extension=pdo_mysql` and `extension=mbstring`. XAMPP and Laragon have these on already.
-3. Create the database, with optional demo data:
-   ```
-   mysql -u root < server/php/database/schema.sql
-   php server/php/scripts/seed_demo.php
-   ```
-4. Double-click **`start-windows.bat`**. It starts the database if needed, serves the app at <http://localhost:8080> and opens your browser.
+1. **Import the repo.** Push this repo to GitHub, then import it in Vercel (**Add New → Project**). The default settings work: framework "Other", no build command.
+2. **Add the database.** In the Vercel project, open **Storage → Create Database → Neon (Postgres)**, then connect it to the project. This sets `DATABASE_URL` automatically.
+   - Pick the region closest to your Vercel functions. The default is Washington, D.C. (`iad1`), so choose AWS **US East (N. Virginia)**.
+3. **Redeploy.** Go to **Deployments → ⋯ → Redeploy**. Tables are created automatically on the first request.
+4. **Start using it.**
+   - **Your own business:** open `/register.html` and create it.
+   - **Operator account:** open `/admin/login.html` once to create it.
+   - **Demo data:** run `npm run db:seed` locally with the same `DATABASE_URL` (see below).
 
-Demo logins (created by `seed_demo.php`):
+## Run locally
+
+- **Easiest:** double-click **`start-windows.bat`**.
+- **Any OS:** run:
+  ```
+  npm install
+  npm run db:seed       # optional: demo café with 30 days of sales
+  npm run dev           # http://127.0.0.1:8080
+  ```
+- **Which database:** without a `DATABASE_URL` the app uses an embedded Postgres in `.data/`, with nothing to install. To use your Neon database instead, copy `.env.example` to `.env` and paste the connection string.
+
+Demo logins (created by `npm run db:seed`):
 
 | Role    | Username  | Password     |
 |---------|-----------|--------------|
@@ -58,22 +64,10 @@ Demo logins (created by `seed_demo.php`):
 | Manager | `manager` | `manager123` |
 | Cashier | `cashier` | `cashier123` |
 
-Without demo data, open <http://localhost:8080/register.html> and create your business.
+- **Smaller seed:** `npm run db:seed -- --days 7` seeds a week.
+- **Start over:** `npm run db:seed -- --reset` wipes everything first. It asks for confirmation.
 
-**Manual start (any OS):**
-- From the project root, run `php -S localhost:8080`.
-- Make sure MySQL/MariaDB is running.
-
-## Deploying for a customer
-
-- **Hosting:** use any PHP host with MySQL (Apache or Nginx with PHP-FPM). Upload the whole folder; the app and API are served from the same origin, so nothing else needs configuring.
-- **Database credentials:** create `server/php/config.local.php`. It is gitignored and uses the same array shape as `config.php`.
-- **HTTPS:** use HTTPS in production. Session cookies are automatically marked `Secure` over HTTPS.
-- **Apache:** the included `.htaccess` files expose only `server/php/api/`. **On Nginx,** deny `server/php/` except `server/php/api/`.
-- **Operator account:** open `/admin/login.html` once to create it, then add businesses there or let them self-register.
-- **Before going live:** change or remove the demo accounts. The demo-login hints on the sign-in page only appear on `localhost`.
-
-## Project layout
+## How it's built
 
 ```
 index.html, pos-billing.html, …   page shells (one per screen)
@@ -81,11 +75,34 @@ assets/css/app.css                design system (tokens, components, POS layout)
 assets/js/core.js                 API client, app shell, formatting, modals, charts, receipts, bill maths
 assets/js/pages/*.js              one script per screen
 admin/                            operator console (separate login)
-server/php/api/*.php              JSON endpoints
-server/php/models/                database access (PDO, every query scoped by tenant)
-server/php/lib/                   auth, bill calculator, request/response helpers
-server/php/database/schema.sql    full schema
-server/php/scripts/               CLI: create_tenant.php, seed_demo.php
+api/[endpoint].js                 Vercel serverless function: /api/<endpoint>
+api/_backend/                     the API: router, models, sales/reports, bill calculator, schema
+dev-server.js                     local server (static files + the same API)
+scripts/                          db:setup, db:seed
 ```
 
-See `server/php/README.md` for the API reference.
+- **Sessions:** HMAC-signed, HttpOnly cookies. The user is re-checked against the database on every request, so a disabled account or suspended business is locked out immediately.
+- **Data security:**
+  - Every query on business data is scoped by the business ID from the session, never by anything the browser sends.
+  - Sale totals are recomputed on the server; the browser's totals are ignored.
+  - Invoice numbers come from a per-business counter inside the sale's transaction.
+  - Every stock change is recorded in the movement history.
+- **Time zone:** timestamps are stored in each business's own time zone, so "today" in reports matches the shop's clock.
+
+### API
+
+Every endpoint lives at `/api/<endpoint>` and returns JSON. Errors look like `{"error": "…"}` with a 4xx/5xx status.
+
+| Endpoint | Methods | Role |
+|---|---|---|
+| `auth` | GET (session) · POST `login`, `register`, `logout`, `changePassword` | public |
+| `products` | GET / POST, PUT, DELETE, `POST ?action=adjust` | all / manager |
+| `stock` | GET movement history | manager |
+| `sales` | GET (search, `?id=`) · POST (checkout) / `PUT ?id=&action=refund` | all / manager |
+| `customers` | GET, POST, PUT / DELETE | all / manager |
+| `orders` | GET, PUT `?key=table:T1`, DELETE (held bills and table tabs) | all |
+| `reports` | GET `from`, `to`, `lowStock=1` | manager (cashier: today only) |
+| `lists` | GET / POST, PUT, DELETE `?list=categories\|tables\|paymentMethods\|units` | all / admin |
+| `settings` | GET / PUT | all / admin |
+| `users` | GET, POST, PUT (staff accounts) | admin |
+| `admin-auth`, `admin-tenants` | operator console | operator |

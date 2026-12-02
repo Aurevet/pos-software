@@ -2,14 +2,14 @@
    simplepos — shared core
    API client, session boot + app shell, formatting, UI primitives (modal,
    drawer, toast, menu, command palette), receipt printing, charts, and the
-   bill calculator (mirrors server/php/lib/BillCalculator.php).
+   bill calculator (mirrors api/_backend/bill.js).
    ========================================================================== */
 (function () {
   'use strict';
 
   const scriptSrc = document.currentScript && document.currentScript.src;
   const ROOT = scriptSrc ? new URL('../../', scriptSrc).href : location.origin + '/';
-  const API_BASE = (window.SIMPLEPOS_API_BASE || new URL('server/php/api/', ROOT).href).replace(/\/?$/, '/');
+  const API_BASE = (window.SIMPLEPOS_API_BASE || new URL('api/', ROOT).href).replace(/\/?$/, '/');
   const ROLE_RANK = { cashier: 1, manager: 2, admin: 3 };
 
   const App = (window.App = {
@@ -245,7 +245,7 @@
 
   // ---------------------------------------------------------------- API
   App.api = async function (endpoint, { method = 'GET', body, query } = {}) {
-    const url = new URL(endpoint + '.php', API_BASE);
+    const url = new URL(endpoint, API_BASE);
     Object.entries(query || {}).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
@@ -448,7 +448,7 @@
   });
 
   // ---------------------------------------------------------------- bill calculator
-  // Must stay identical to server/php/lib/BillCalculator.php.
+  // Must stay identical to api/_backend/bill.js.
   App.calcBill = function (items, billDiscount, settings) {
     const s = settings || (App.session && App.session.settings) || {};
     const inclusive = !!s.pricesIncludeTax;
@@ -1038,6 +1038,10 @@
   // ---------------------------------------------------------------- boot
   App.boot = async function (opts = {}) {
     App.applyTheme(App.store.get('theme', document.documentElement.dataset.theme || 'light'));
+    if (location.protocol === 'file:') {
+      document.body.innerHTML = `<div class="page-loading"><div class="empty">${App.icon('info')}<h3>Open simplepos through its server</h3><p>This page was opened as a file, so it can't reach the POS server. Run <b>start-windows.bat</b> in the project folder, or open <a href="http://127.0.0.1:8080/login.html">http://127.0.0.1:8080</a>.</p></div></div>`;
+      return new Promise(() => {});
+    }
     let session;
     try {
       session = await App.api('auth');

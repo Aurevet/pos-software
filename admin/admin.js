@@ -1,6 +1,6 @@
 /* simplepos — operator admin panel (the SaaS owner's console).
-   Uses admin-auth.php / admin-tenants.php, which run under a separate
-   session cookie from tenant logins (see server/php/lib/AdminAuth.php). */
+   Uses /api/admin-auth and /api/admin-tenants, which use a separate
+   session cookie from tenant logins (see api/_backend/app.js). */
 (async function () {
   'use strict';
   const { esc, icon } = App;

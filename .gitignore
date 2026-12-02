@@ -1,5 +1,14 @@
-# Local-only backend config (real DB credentials for a deployment)
-server/php/config.local.php
+# Dependencies and local data
+node_modules/
+.data/
+
+# Secrets (database URL etc.)
+.env
+.env.*
+!.env.example
+
+# Vercel CLI
+.vercel/
 
 # OS/editor cruft
 .DS_Store
