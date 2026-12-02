@@ -28,7 +28,7 @@
               <div class="field"><label>Your name</label><input class="input" name="displayName" placeholder="Jane Doe" autocomplete="name"></div>
               <div class="field"><label>Currency</label><select class="select" name="currency">${CURRENCIES.map(([c, l]) => `<option value="${c}" ${c === guessCurrency ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             </div>
-            <div class="field"><label>Username</label><input class="input" name="username" autocomplete="username" autocapitalize="none" placeholder="sunrise_owner" required><span class="hint">Letters, numbers, dot, dash or underscore.</span></div>
+            <div class="field"><label>Username</label><input class="input" name="username" autocomplete="username" autocapitalize="none" placeholder="sunrise_owner" required><span class="hint">Letters, numbers and . _ - @ + — an email works too.</span></div>
             <div class="form-grid">
               <div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
               <div class="field"><label>Confirm password</label><input class="input" name="confirm" type="password" autocomplete="new-password" required></div>
@@ -48,8 +48,8 @@
     const d = App.formData(form);
     const problem = !d.businessName
       ? 'Enter your business name.'
-      : !/^[A-Za-z0-9._-]{3,64}$/.test(d.username)
-      ? 'Choose a username of at least 3 letters or numbers.'
+      : !/^[A-Za-z0-9._@+-]{3,64}$/.test(d.username)
+      ? 'Username must be 3–64 characters: letters, numbers and . _ - @ + (no spaces).'
       : form.password.value.length < 8
       ? 'Password must be at least 8 characters.'
       : form.password.value !== form.confirm.value

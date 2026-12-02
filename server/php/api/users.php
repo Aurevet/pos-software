@@ -14,8 +14,8 @@ route([
     'POST' => function () use ($tenantId) {
         $p = body();
         $username = trim($p['username'] ?? '');
-        if (!preg_match('/^[A-Za-z0-9._-]{3,64}$/', $username)) {
-            fail('Username can use letters, numbers, dot, dash and underscore (3-64 characters)');
+        if (!preg_match('/^[A-Za-z0-9._@+-]{3,64}$/', $username)) {
+            fail('Username must be 3-64 characters: letters, numbers and . _ - @ + (no spaces)');
         }
         if (strlen((string) ($p['password'] ?? '')) < 6) {
             fail('Password must be at least 6 characters');

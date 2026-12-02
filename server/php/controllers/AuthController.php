@@ -51,8 +51,8 @@ class AuthController
         if ($businessName === '' || $username === '' || strlen($password) < 8) {
             $response->json(['error' => 'Business name, username and a password of at least 8 characters are required'], 400);
         }
-        if (!preg_match('/^[A-Za-z0-9._-]{3,64}$/', $username)) {
-            $response->json(['error' => 'Username can use letters, numbers, dot, dash and underscore (3–64 characters)'], 400);
+        if (!preg_match('/^[A-Za-z0-9._@+-]{3,64}$/', $username)) {
+            $response->json(['error' => 'Username must be 3-64 characters: letters, numbers and . _ - @ + (no spaces)'], 400);
         }
         if (UserModel::findByUsername($username)) {
             $response->json(['error' => "The username '$username' is already taken"], 409);
